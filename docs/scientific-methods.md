@@ -112,3 +112,135 @@ corrupting), `warning` (suspicious) or `info`.
 **Limitation.** Validation checks structural consistency, not whether the
 *measurements* are physically plausible; that is the subject of the Phase 2 QC
 tools.
+
+---
+
+# Well-log preprocessing and QC (Phase 2)
+
+General principles: nothing is changed silently, detection is separate from
+replacement, every data-changing step is recorded in `Well.history`, and
+non-finite samples (`NaN`, `inf`) are treated as *missing*.
+
+## Filling missing data
+
+A *missing interval* is a maximal run of missing samples. Its **gap** is
+$g = d_{below} - d_{above}$, the distance between the valid samples bounding it.
+For a missing sample at depth $d$ with bounding valid samples $(d_a, y_a)$ and
+$(d_b, y_b)$:
+
+- `linear`: $y(d) = (1-t)\,y_a + t\,y_b,\; t = (d-d_a)/(d_b-d_a)$
+- `nearest`: $y_a$ if $d-d_a \le d_b-d$, else $y_b$ (ties go to the sample above)
+- `ffill`: $y_a$ when $d - d_a \le g_{max}$; `bfill`: $y_b$ when $d_b - d \le g_{max}$
+
+`linear` and `nearest` fill an interval **only if $g \le g_{max}$** (all or nothing)
+and need a valid sample on both sides, so leading and trailing intervals are never
+extrapolated. A `max_gap` (or an explicit `allow_unlimited=True`) is mandatory, so
+bridging a geological interval is always a conscious decision. The function is
+deterministic and never alters a valid sample.
+
+**Assumption and limitation.** Filled values are *estimates*, not measurements.
+Linear filling assumes the property varies linearly across the gap and cannot
+reproduce beds, spikes or boundaries inside it. Use gaps of a few samples for
+continuous curves, `nearest` for discrete ones, and carry the mask of filled
+samples into downstream work.
+
+**Validation.** A known linear trend is reproduced to $10^{-12}$ on irregular
+depths; property tests verify that valid samples never change, that only missing
+samples are filled, and that no filled sample violates the gap constraint for any
+method.
+
+## Outlier detection
+
+Detectors return flags; they never alter data. Statistics use the finite samples
+of each curve separately.
+
+| Method | Rule | Notes |
+|---|---|---|
+| z-score | $\lvert x-\bar x\rvert / s > k$ (default $k=3$, $s$ with $ddof=1$) | Outliers inflate $\bar x$ and $s$ (masking); with $n$ samples $\lvert z\rvert \le (n-1)/\sqrt n$. Assumes roughly normal data. |
+| modified z-score | $M = 0.6745\,(x-\tilde x)/\mathrm{MAD} > 3.5$ | Iglewicz & Hoaglin (1993). If $\mathrm{MAD}=0$ uses $(x-\tilde x)/(1.253314\,\mathrm{MeanAD})$. Robust, but assumes one unimodal population. |
+| IQR | outside $[Q_1 - k\,\mathrm{IQR},\; Q_3 + k\,\mathrm{IQR}]$, $k=1.5$ | Tukey's fences. If $\mathrm{IQR}=0$ every value different from the quartile is flagged. |
+| rolling (Hampel) | $\lvert x_i - c_i\rvert > k\, s_i$ over a centred window; $c_i$ = window median, $s_i = 1.4826\,\mathrm{MAD}_i$ (or mean/std) | Finds spikes, adapts to trends; features wider than ~half the window are not flagged; flat windows never flag. |
+| range | $x < \ell$ or $x > u$ | Configurable physical limits. |
+
+**Limitation.** A statistical outlier is not necessarily a bad measurement; thin
+beds, coal, evaporites and fractures give real extremes. The QC report's built-in
+ranges are *screening bounds* applied only when the mnemonic is recognised and the
+unit matches.
+
+**Validation.** Hand-computed examples (e.g. $z_{max} = 9/\sqrt{10}$ for nine equal
+values and one outlier; $M = 114$ for a worked median/MAD example), affine
+invariance of the robust detectors, no flag ever on a missing sample, and a spike
+test across the internal chunk boundaries of the rolling detector.
+
+## Smoothing and filtering
+
+All filters work in sample space, require a regular depth grid, and filter every
+run of valid samples **independently**, so values never leak across a gap and the
+gap itself stays empty. Boundaries use edge replication (Savitzky-Golay: a
+polynomial fit of the edge window).
+
+| Filter | Operation | Geological implications |
+|---|---|---|
+| moving average (window $w$) | $\bar x_i = \frac1w\sum_{j} x_{i+j}$ | Attenuates features thinner than $\sim w$ samples, blurs boundaries over $w$ samples, side-lobed response. Reproduces constants and linear trends. |
+| median (window $w$) | running median | Removes spikes and keeps monotonic boundaries sharp, but deletes real features narrower than $w/2$ (thin beds, stringers). |
+| Gaussian ($\sigma$) | convolution with $e^{-j^2/2\sigma^2}$, truncated at $\pm4\sigma$ | No overshoot or ringing; blurs symmetrically; thin beds ($t \ll \sigma$) attenuated roughly $\propto t/\sigma$. |
+| Savitzky-Golay ($w$, order $p$) | local least-squares polynomial | Reproduces polynomials of degree $\le p$ exactly (peak heights and widths preserved); side lobes can overshoot near steps. |
+| Butterworth low-pass ($f_c$, order $n$) | zero-phase forward-backward IIR, $\lvert H\rvert^2 = [1+(f/f_c)^{2n}]^{-2}$ | Flat passband, no depth shift; rings near abrupt boundaries; effective resolution $\approx 1/(2f_c)$. |
+
+!!! warning
+    Smoothing changes real geological signal. Never interpret bed thickness, peak
+    values or net pay from smoothed curves without checking the raw data.
+
+**Validation.** Constants and linear trends preserved (moving average), exact
+reproduction of polynomials up to the order (Savitzky-Golay, including the edges),
+sharp steps untouched by the median, Gaussian impulse response with unit gain and
+variance $\sigma^2$, Butterworth passband gain $\approx1$, stopband gain
+$1/(1+4^8)$ for a signal at $4f_c$ and gain $0.5$ at $f_c$, zero lag by
+cross-correlation, no leakage across gaps.
+
+## Normalisation
+
+Fitted per curve on the finite samples and applied to finite samples only.
+
+| Method | Transform |
+|---|---|
+| minmax | $x' = a + (b-a)\,(x - x_{min})/(x_{max}-x_{min})$ |
+| standard | $x' = (x-\mu)/\sigma$ (population $\sigma$, $ddof=0$) |
+| robust | $x' = (x - \tilde x)/(Q_{hi}-Q_{lo})$ (default IQR) |
+| quantile | empirical CDF (uniform) or $\Phi^{-1}$ of it (normal) via interpolation of reference quantiles; ties averaged |
+
+A zero scale is replaced by 1 so constant curves do not produce NaN/inf. The
+quantile transform is monotonic and robust but non-linear, clips values outside
+the fitted range, and its inverse is exact only inside that range. Fitting is
+separate from transforming (`Normalizer.fit`/`transform`), so parameters learned
+on training wells can be applied to held-out wells without leakage; parameters are
+recorded in the history and serialisable.
+
+**Limitation.** Per-curve scaling removes physical units and can erase genuine
+between-well differences; use it for model input, not interpretation.
+
+**Validation.** Hand-computed minmax/standard/robust values, exact quantile
+mapping when the reference quantiles equal the data, inverse round trips
+(property tests), outlier robustness, train/test parameter reuse.
+
+## Depth alignment across wells
+
+Wells are placed on the lattice $z_k = z_0 + k\,\Delta$ ($z_0$ the `origin`)
+restricted to the intersection (or union) of their depth ranges, after converting
+to one depth unit. Because every grid is a subset of the same lattice, separately
+built grids agree **bit for bit** where they overlap. Resampling follows the Phase 1
+rules (no extrapolation, NaN holes not filled).
+
+## Quality-control report
+
+`qc_report` summarises missing data, duplicate depths, invalid measurements,
+outliers, availability, coverage, sampling and units, and derives `issues`
+(`error`/`warning`/`info`) using screening thresholds. *Invalid measurements* are
+infinite values, samples equal to the well's null value (a null that was never
+converted) and values outside a plausible range (built-in ranges apply only to
+recognised mnemonics **in matching units**, or your own mapping). The output is
+strictly valid JSON (`NaN` becomes `null`).
+
+**Limitation.** A clean report means no *detectable* problem. Thresholds and
+built-in ranges are triage conventions, not standards.
+

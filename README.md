@@ -404,14 +404,14 @@ GeoMatrix will be developed incrementally, prioritising scientific reliability, 
 
 ## Phase 2 — Well-log Processing and QC
 
-- [ ] Missing-data analysis.
-- [ ] Interpolation methods.
-- [ ] Outlier detection.
-- [ ] Signal filtering.
-- [ ] Depth resampling.
-- [ ] Normalisation.
-- [ ] Automated QC reports.
-- [ ] Multi-well quality analysis.
+- [x] Missing-data analysis.
+- [x] Interpolation methods.
+- [x] Outlier detection.
+- [x] Signal filtering.
+- [x] Depth resampling.
+- [x] Normalisation.
+- [x] Automated QC reports.
+- [x] Multi-well quality analysis.
 
 ## Phase 3 — Well-log Visualisation
 

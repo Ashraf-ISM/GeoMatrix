@@ -13,6 +13,8 @@ import pandas as pd
 from geomatrix.exceptions import GeoMatrixError, WellDataError
 from geomatrix.well.depth import InterpolationMethod
 from geomatrix.well.models import Well
+from geomatrix.well.qc.ranges import canonical_unit
+from geomatrix.well.qc.report import WellQCReport, qc_report
 
 T = TypeVar("T")
 
@@ -405,3 +407,133 @@ class WellCollection:
         out = pd.concat(frames, names=["WELL"])
         out.attrs = {"depth_unit": next(iter(units))}
         return out
+
+    # ------------------------------------------------- alignment and quality control
+    def align(
+        self,
+        step: float,
+        *,
+        overlap: Literal["intersection", "union"] = "intersection",
+        origin: float = 0.0,
+        depth_unit: str | None = None,
+        method: InterpolationMethod | Mapping[str, InterpolationMethod] = "linear",
+        max_gap: float | None = None,
+    ) -> WellCollection:
+        """Resample every well onto one common regular depth grid.
+
+        All returned wells share *identical* depth values and unit, so they can be
+        compared or stacked sample by sample. See
+        :func:`geomatrix.well.preprocessing.align_wells`.
+
+        Parameters
+        ----------
+        step : float
+            Grid spacing in the target depth unit.
+        overlap : {"intersection", "union"}, optional
+            Depth range of the grid: covered by every well, or by any well.
+        origin : float, optional
+            Anchor of the grid lattice.
+        depth_unit : str, optional
+            Target unit (default: that of the first well).
+        method, max_gap
+            Interpolation options (see :meth:`Well.resample`).
+
+        Raises
+        ------
+        InvalidDepthError
+            If a well's depth is unsorted/duplicated or there is no common grid.
+        """
+        from geomatrix.well.preprocessing.alignment import align_wells
+
+        aligned = align_wells(
+            self.wells,
+            step,
+            overlap=overlap,
+            origin=origin,
+            depth_unit=depth_unit,
+            method=method,
+            max_gap=max_gap,
+        )
+        return WellCollection(aligned)
+
+    def align_to(
+        self,
+        reference: str | Well,
+        *,
+        method: InterpolationMethod | Mapping[str, InterpolationMethod] = "linear",
+        max_gap: float | None = None,
+    ) -> WellCollection:
+        """Resample every well onto the depth axis of a reference well.
+
+        Parameters
+        ----------
+        reference : str or Well
+            A well of this collection (by name) or any :class:`Well`.
+        method, max_gap
+            Interpolation options (see :meth:`Well.resample`).
+        """
+        ref = self[reference] if isinstance(reference, str) else reference
+        return self.apply(lambda w: w.align_to(ref, method=method, max_gap=max_gap))
+
+    def qc_reports(self, **options: Any) -> dict[str, WellQCReport]:
+        """Return ``{well name: WellQCReport}`` (options as for :func:`qc_report`)."""
+        return {w.name: qc_report(w, **options) for w in self}
+
+    def qc_summary(self, **options: Any) -> pd.DataFrame:
+        """Return one QC row per well (counts of issues and worst curve statistics)."""
+        rows = []
+        for name, rep in self.qc_reports(**options).items():
+            c = rep.curves
+            rows.append(
+                {
+                    "well": name,
+                    "passed": rep.passed,
+                    "n_errors": len(rep.errors),
+                    "n_warnings": len(rep.warnings),
+                    "n_samples": rep.well["n_samples"],
+                    "n_curves": rep.well["n_curves"],
+                    "max_pct_missing": float(c["pct_missing"].max())
+                    if len(c)
+                    else float("nan"),
+                    "n_inf": int(c["n_inf"].sum()) if len(c) else 0,
+                    "n_out_of_range": int(c["n_out_of_range"].sum()) if len(c) else 0,
+                    "n_outliers": int(c["n_outliers"].sum()) if len(c) else 0,
+                    "n_duplicate_depths": rep.duplicates["n_duplicate_depths"],
+                    "is_regular": rep.sampling["is_regular"],
+                }
+            )
+        columns = [
+            "well", "passed", "n_errors", "n_warnings", "n_samples", "n_curves",
+            "max_pct_missing", "n_inf", "n_out_of_range", "n_outliers",
+            "n_duplicate_depths", "is_regular",
+        ]  # fmt: skip
+        table: pd.DataFrame = pd.DataFrame(rows, columns=columns).set_index("well")
+        return table
+
+    def unit_conflicts(self) -> pd.DataFrame:
+        """List curves whose unit differs between wells.
+
+        Units are compared after canonicalising common spellings (``g/cm3`` and
+        ``G/CC`` agree). Curves with an empty unit are reported as the unit
+        ``""`` so a missing unit in one well is also flagged as a conflict.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Rows ``(curve, well, unit, canonical_unit)`` for every curve found with
+            more than one distinct canonical unit; empty if there are none.
+        """
+        seen: dict[str, dict[str, tuple[str, str]]] = {}
+        for w in self:
+            for cname, unit in w.curve_units().items():
+                seen.setdefault(cname, {})[w.name] = (unit, canonical_unit(unit))
+        rows = [
+            {"curve": c, "well": wn, "unit": u, "canonical_unit": cu}
+            for c, per_well in seen.items()
+            if len({cu for _, cu in per_well.values()}) > 1
+            for wn, (u, cu) in per_well.items()
+        ]
+        table: pd.DataFrame = pd.DataFrame(
+            rows, columns=["curve", "well", "unit", "canonical_unit"]
+        )
+        return table

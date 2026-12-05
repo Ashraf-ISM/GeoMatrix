@@ -12,6 +12,25 @@
         - WellSummary
         - SamplingInfo
         - CurveComparison
+        - ProcessingStep
+
+## Preprocessing
+
+::: geomatrix.well.preprocessing
+
+::: geomatrix.well.preprocessing.missing
+
+::: geomatrix.well.preprocessing.outliers
+
+::: geomatrix.well.preprocessing.filtering
+
+::: geomatrix.well.preprocessing.normalization
+
+::: geomatrix.well.preprocessing.alignment
+
+## Quality control
+
+::: geomatrix.well.qc
 
 ## Depth and unit algorithms
 

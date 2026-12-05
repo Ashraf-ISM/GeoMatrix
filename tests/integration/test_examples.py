@@ -37,6 +37,7 @@ def _run(script: str, *args: str, cwd: Path):
         ("01_read_and_inspect.py", "Well 'DEMO-1'"),
         ("02_curves_and_conversion.py", "round trip identical: True"),
         ("03_depth_and_multiwell.py", "common curves : ['GR']"),
+        ("05_preprocessing_and_qc.py", "Processing history of the final well"),
     ],
 )
 def test_example_runs(script, expected, tmp_path):

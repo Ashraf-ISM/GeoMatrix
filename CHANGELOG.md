@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Phase 2: well-log preprocessing and quality control.**
+  - Missing data: `missing_report`, `find_missing_intervals`, and constrained
+    filling (`fill_missing`: linear, nearest, ffill, bfill) that **requires** an
+    explicit `max_gap` (or `allow_unlimited=True`); `fillable_mask` dry run.
+  - Outliers: `detect_outliers` (z-score, modified z-score, IQR, rolling/Hampel,
+    range) returns inspectable flags; `mask_outliers` applies them explicitly.
+  - Smoothing: `smooth_curves` / `Well.smooth` (moving average, median, Gaussian,
+    Savitzky-Golay, zero-phase Butterworth low-pass), gap-safe, with documented
+    geological implications.
+  - Normalisation: `Normalizer` (minmax, standard, robust, quantile) with
+    separate fit/transform, inverse, serialisation and pooled multi-well fitting.
+  - Depth alignment across wells: `common_depth_grid`, `align_wells`,
+    `WellCollection.align` / `align_to`, built on the new `lattice_grid`.
+  - `WellQCReport` (`qc_report` / `Well.qc_report`) with strict, machine-readable
+    JSON output; `WellCollection.qc_reports`, `qc_summary`, `unit_conflicts`.
+  - `Well.history`: immutable, JSON-serialisable record (`ProcessingStep`) of
+    every data-changing operation, including the Phase 1 depth operations.
+  - Example `examples/well_logs/05_preprocessing_and_qc.py`, a tutorial, and
+    scientific-methods documentation for every algorithm.
+- `scipy-stubs` added to the `dev` extra for type checking.
+
+### Added (Phase 1)
+
 - **Phase 1: well-log data handling.**
   - `geomatrix.well.Well`: immutable well model (depth, curves, curve units and
     descriptions, LAS header/parameter sections, sampling information) with

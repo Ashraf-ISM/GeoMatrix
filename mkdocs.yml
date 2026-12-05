@@ -56,6 +56,7 @@ nav:
   - Getting started: getting-started.md
   - Tutorials:
       - Well logs: tutorials/well-logs.md
+      - Preprocessing and QC: tutorials/well-preprocessing-qc.md
   - API reference: api.md
   - Scientific methods: scientific-methods.md
   - Developer guide: developer-guide.md

@@ -110,7 +110,7 @@ top = clean.slice_depth(1000.0, 1100.0)
 
 Resampling is deliberately conservative: nothing is extrapolated, **NaN holes
 are not filled**, and `max_gap` can forbid bridging wide sampling gaps. See
-[Scientific methods](scientific-methods.md#depth-resampling) for the exact rules.
+[Scientific methods](../scientific-methods.md#depth-resampling) for the exact rules.
 
 ## 5. Convert to and from pandas
 

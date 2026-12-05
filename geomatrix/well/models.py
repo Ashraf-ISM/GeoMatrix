@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -47,6 +47,11 @@ from geomatrix.well.units import (
     normalize_depth_unit,
     normalize_unit,
 )
+
+if TYPE_CHECKING:
+    from geomatrix.well.preprocessing.missing import FillMethod, MissingDataReport
+    from geomatrix.well.preprocessing.outliers import OutlierResult
+    from geomatrix.well.qc.report import WellQCReport
 
 #: LAS mnemonics that are derived from the data and cannot be edited directly.
 DERIVED_METADATA_KEYS = frozenset({"VERS", "STRT", "STOP", "STEP", "NULL"})
@@ -94,6 +99,43 @@ class HeaderItem:
     value: Any = ""
     unit: str = ""
     description: str = ""
+
+
+@dataclass(frozen=True)
+class ProcessingStep:
+    """One recorded data-changing operation in a well's processing history.
+
+    Every operation that changes values or the depth axis (resampling, filling,
+    smoothing, normalisation, masking...) appends a step to
+    :attr:`Well.history`, so a result can be traced and reproduced without
+    keeping the original object around.
+
+    Attributes
+    ----------
+    operation : str
+        Operation name, e.g. ``"fill_missing"``.
+    parameters : dict
+        The arguments that determine the result (JSON-serialisable values).
+    curves : tuple of str
+        Curves the operation acted on (empty if it acted on the depth axis or
+        the whole well).
+    notes : str
+        Optional free text, e.g. a count of samples that were changed.
+    """
+
+    operation: str
+    parameters: dict[str, Any]
+    curves: tuple[str, ...] = ()
+    notes: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serialisable dictionary."""
+        return {
+            "operation": self.operation,
+            "parameters": dict(self.parameters),
+            "curves": list(self.curves),
+            "notes": self.notes,
+        }
 
 
 @dataclass(frozen=True, eq=False)
@@ -247,6 +289,7 @@ class Well:
         las_version: str | None = None,
         null_value: float = -999.25,
         source: str | None = None,
+        history: Iterable[ProcessingStep] = (),
     ) -> None:
         self._name = str(name).strip() or "UNNAMED"
         d = as_float_array(depth, "depth")
@@ -296,6 +339,7 @@ class Well:
         self._las_version = None if las_version is None else str(las_version)
         self._null_value = float(null_value)
         self._source = source
+        self._history: tuple[ProcessingStep, ...] = tuple(history)
 
     # ------------------------------------------------------------------ basic
     def _kwargs(self) -> dict[str, Any]:
@@ -312,6 +356,7 @@ class Well:
             "las_version": self._las_version,
             "null_value": self._null_value,
             "source": self._source,
+            "history": self._history,
         }
 
     def _evolve(self, **changes: Any) -> Well:
@@ -319,9 +364,38 @@ class Well:
         kwargs.update(changes)
         return Well(**kwargs)
 
+    def _evolve_logged(
+        self,
+        operation: str,
+        parameters: Mapping[str, Any],
+        affected: Iterable[str] = (),
+        notes: str = "",
+        **changes: Any,
+    ) -> Well:
+        """Like :meth:`_evolve`, appending a :class:`ProcessingStep` to history.
+
+        *affected* lists the curve names the operation acted on; keyword
+        arguments in *changes* replace constructor arguments (including the
+        curves data).
+        """
+        step = ProcessingStep(operation, dict(parameters), tuple(affected), notes)
+        changes["history"] = (*self._history, step)
+        return self._evolve(**changes)
+
     def copy(self) -> Well:
         """Return an independent copy of this well."""
         return self._evolve()
+
+    @property
+    def history(self) -> tuple[ProcessingStep, ...]:
+        """Recorded data-changing operations, oldest first (immutable).
+
+        Covers resampling, depth sorting/de-duplication, unit conversion and the
+        preprocessing operations. Curve/metadata edits (rename, add, drop...) are
+        not data-changing and are not recorded. History is *not* written to LAS
+        files.
+        """
+        return self._history
 
     @property
     def name(self) -> str:
@@ -956,7 +1030,9 @@ class Well:
         """
         key = self._depth if ascending else -self._depth
         order = np.argsort(key, kind="stable")
-        return self._evolve(
+        return self._evolve_logged(
+            "sort_by_depth",
+            {"ascending": ascending},
             depth=self._depth[order],
             curves={n: a[order] for n, a in self._curves.items()},
         )
@@ -974,7 +1050,13 @@ class Well:
         depth, curves = _depth.resolve_duplicates(
             self._depth, self._curves, method=method
         )
-        return self._evolve(depth=depth, curves=curves)
+        return self._evolve_logged(
+            "resolve_duplicate_depths",
+            {"method": method},
+            notes=f"{self.n_samples} -> {depth.size} samples",
+            depth=depth,
+            curves=curves,
+        )
 
     def slice_depth(self, top: float | None = None, base: float | None = None) -> Well:
         """Return the samples with ``top <= depth <= base`` (order preserved).
@@ -990,7 +1072,10 @@ class Well:
             mask &= self._depth >= top
         if base is not None:
             mask &= self._depth <= base
-        return self._evolve(
+        return self._evolve_logged(
+            "slice_depth",
+            {"top": top, "base": base},
+            notes=f"{self.n_samples} -> {int(mask.sum())} samples",
             depth=self._depth[mask],
             curves={n: a[mask] for n, a in self._curves.items()},
         )
@@ -1016,8 +1101,11 @@ class Well:
             raise ValueError(msg)
         if current == target:
             return self.copy()
-        return self._evolve(
-            depth=convert_depth(self._depth, current, target), depth_unit=target
+        return self._evolve_logged(
+            "to_depth_unit",
+            {"from": current, "to": target},
+            depth=convert_depth(self._depth, current, target),
+            depth_unit=target,
         )
 
     def resample(
@@ -1108,7 +1196,21 @@ class Well:
             )
             for n, a in self._curves.items()
         }
-        return self._evolve(depth=new_depth, curves=curves)
+        params: dict[str, Any] = {
+            "step": step,
+            "start": start,
+            "stop": stop,
+            "n_target_depths": int(new_depth.size) if depth is not None else None,
+            "method": method if isinstance(method, str) else dict(method),
+            "max_gap": max_gap,
+        }
+        return self._evolve_logged(
+            "resample",
+            params,
+            notes=f"{self.n_samples} -> {new_depth.size} samples",
+            depth=new_depth,
+            curves=curves,
+        )
 
     def align_to(
         self,
@@ -1143,6 +1245,98 @@ class Well:
             )
             return base.resample(depth=reference.depth, method=method, max_gap=max_gap)
         return self.resample(depth=reference, method=method, max_gap=max_gap)
+
+    # ----------------------------------------------- preprocessing and quality control
+    def missing_report(
+        self, curves: str | Iterable[str] | None = None
+    ) -> MissingDataReport:
+        """Report missing data per curve, including every missing interval.
+
+        See :func:`geomatrix.well.preprocessing.missing_report`.
+        """
+        from geomatrix.well.preprocessing.missing import missing_report
+
+        return missing_report(self, curves)
+
+    def fill_missing(
+        self,
+        curves: str | Iterable[str] | None = None,
+        *,
+        method: FillMethod | Mapping[str, FillMethod] = "linear",
+        max_gap: float | None = None,
+        allow_unlimited: bool = False,
+        suffix: str | None = None,
+    ) -> Well:
+        """Fill missing samples without bridging gaps you have not allowed.
+
+        ``max_gap`` (depth units) or ``allow_unlimited=True`` is required. See
+        :func:`geomatrix.well.preprocessing.fill_missing`.
+        """
+        from geomatrix.well.preprocessing.missing import fill_missing
+
+        return fill_missing(
+            self,
+            curves,
+            method=method,
+            max_gap=max_gap,
+            allow_unlimited=allow_unlimited,
+            suffix=suffix,
+        )
+
+    def detect_outliers(
+        self,
+        method: str = "modified_zscore",
+        curves: str | Iterable[str] | None = None,
+        **params: Any,
+    ) -> OutlierResult:
+        """Flag outliers without changing the well.
+
+        See :func:`geomatrix.well.preprocessing.detect_outliers`.
+        """
+        from geomatrix.well.preprocessing.outliers import detect_outliers
+
+        return detect_outliers(self, method, curves, **params)  # type: ignore[arg-type]
+
+    def mask_outliers(
+        self,
+        flags: OutlierResult | Mapping[str, ArrayLike],
+        *,
+        curves: str | Iterable[str] | None = None,
+        suffix: str | None = None,
+    ) -> Well:
+        """Set flagged samples to ``NaN`` (explicit, recorded in history).
+
+        See :func:`geomatrix.well.preprocessing.mask_outliers`.
+        """
+        from geomatrix.well.preprocessing.outliers import mask_outliers
+
+        return mask_outliers(self, flags, curves=curves, suffix=suffix)
+
+    def smooth(
+        self,
+        method: str,
+        curves: str | Iterable[str] | None = None,
+        **options: Any,
+    ) -> Well:
+        """Smooth or low-pass filter curves.
+
+        ``method`` is one of ``"moving_average"``, ``"median"``, ``"gaussian"``,
+        ``"savgol"`` or ``"lowpass"``. See
+        :func:`geomatrix.well.preprocessing.smooth_curves` for the parameters and
+        the geological implications of each method.
+        """
+        from geomatrix.well.preprocessing.filtering import smooth_curves
+
+        return smooth_curves(self, method, curves, **options)  # type: ignore[arg-type]
+
+    def qc_report(self, **options: Any) -> WellQCReport:
+        """Run the quality-control checks (the well is not modified).
+
+        See :func:`geomatrix.well.qc.qc_report` for the options.
+        """
+        from geomatrix.well.qc.report import qc_report
+
+        return qc_report(self, **options)
 
     # ---------------------------------------------------------------- comparison
     def equals(

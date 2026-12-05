@@ -298,6 +298,56 @@ def make_regular_grid(start: float, stop: float, step: float) -> NDArray[np.floa
     return start + step * np.arange(n, dtype=np.float64)
 
 
+def lattice_grid(
+    lo: float, hi: float, step: float, origin: float = 0.0
+) -> NDArray[np.float64]:
+    """Return the points ``origin + k * step`` that lie inside ``[lo, hi]``.
+
+    Unlike :func:`make_regular_grid`, the grid is anchored to a fixed *origin*,
+    so grids built for different depth ranges (different wells) with the same
+    ``step`` and ``origin`` contain *bit-identical* values wherever they overlap.
+    This is what makes depth alignment across wells exact.
+
+    Parameters
+    ----------
+    lo, hi : float
+        Inclusive range limits, ``hi >= lo``.
+    step : float
+        Positive grid spacing.
+    origin : float, optional
+        Anchor of the lattice (default 0).
+
+    Returns
+    -------
+    numpy.ndarray
+        Lattice points in ``[lo, hi]`` (empty if none fall inside).
+
+    Raises
+    ------
+    ValueError
+        If ``step <= 0``, a limit is not finite, or ``hi < lo``.
+
+    Examples
+    --------
+    >>> lattice_grid(1000.2, 1001.1, 0.5)
+    array([1000.5, 1001. ])
+    """
+    if not (np.isfinite(lo) and np.isfinite(hi) and np.isfinite(step)):
+        msg = "lo, hi and step must be finite."
+        raise ValueError(msg)
+    if step <= 0:
+        msg = f"step must be positive, got {step}."
+        raise ValueError(msg)
+    if hi < lo:
+        msg = f"hi ({hi}) must not be smaller than lo ({lo})."
+        raise ValueError(msg)
+    k0 = int(np.ceil((lo - origin) / step - 1e-9))
+    k1 = int(np.floor((hi - origin) / step + 1e-9))
+    if k1 < k0:
+        return np.empty(0, dtype=np.float64)
+    return origin + step * np.arange(k0, k1 + 1, dtype=np.float64)
+
+
 def check_strictly_increasing(depth: NDArray[np.float64]) -> None:
     """Raise :class:`InvalidDepthError` unless *depth* is strictly increasing.
 
