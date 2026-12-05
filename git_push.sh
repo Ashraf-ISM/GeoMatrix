@@ -20,7 +20,7 @@ fi
 cd "$REPO_ROOT" || exit 1
 
 echo "=========================================="
-echo "       GeoForge GitHub Upload"
+echo "       GeoMatrix GitHub Upload"
 echo "=========================================="
 
 # Verify remote
