@@ -1,6 +1,6 @@
-# Contributing to GeoForge
+# Contributing to GeoMatrix
 
-Thank you for your interest in GeoForge! This project values scientific
+Thank you for your interest in GeoMatrix! This project values scientific
 correctness and maintainability over speed. Please read this guide before
 opening a pull request.
 
@@ -12,8 +12,8 @@ Contributions are licensed under the project's [BSD-3-Clause](LICENSE) licence.
 Requirements: Python 3.10+ and Git. We recommend [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/Ashraf-ISM/GeoForge.git
-cd geoforge
+git clone https://github.com/Ashraf-ISM/GeoMatrix.git
+cd geomatrix
 
 # Option A: uv
 uv venv
@@ -29,6 +29,9 @@ pre-commit install      # run linters automatically on each commit
 ```
 
 Add extras for the area you work on, e.g. `pip install -e ".[dev,well,visualization]"`.
+Tests that need an optional dependency skip themselves when it is missing, so the
+suite must pass both with and without the extras. Set `GEOMATRIX_PUBLIC_LAS_DIR` to a
+directory of public LAS files to run the optional real-data test.
 
 ## Coding standards
 
@@ -60,7 +63,8 @@ Add extras for the area you work on, e.g. `pip install -e ".[dev,well,visualizat
 pytest                       # all tests
 pytest tests/unit            # fast unit tests
 pytest -m integration        # integration tests
-pytest --cov=geoforge        # coverage
+pytest --cov=geomatrix        # coverage
+pytest --doctest-modules geomatrix tests   # also run docstring examples
 ruff check . && ruff format --check .
 mypy
 ```

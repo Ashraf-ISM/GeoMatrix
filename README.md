@@ -1,6 +1,6 @@
 <div align="center">
 
-# GeoForge
+# GeoMatrix
 
 ### Building Open Tools for Computational Geoscience
 
@@ -19,17 +19,17 @@
 
 ---
 
-## About GeoForge
+## About GeoMatrix
 
-**GeoForge** is an open-source scientific Python project focused on developing reusable computational tools for geophysics, geology and subsurface data analysis.
+**GeoMatrix** is an open-source scientific Python project focused on developing reusable computational tools for geophysics, geology and subsurface data analysis.
 
 Geoscientific research increasingly relies on computational methods, numerical modelling, large-scale data processing and machine learning. However, scientific workflows are often fragmented across independent scripts, proprietary software and discipline-specific tools.
 
-GeoForge aims to address this gap by bringing essential computational geoscience workflows into a unified, modular and extensible Python ecosystem.
+GeoMatrix aims to address this gap by bringing essential computational geoscience workflows into a unified, modular and extensible Python ecosystem.
 
 The project focuses on developing transparent scientific algorithms, efficient data-processing utilities, reproducible workflows and accessible research tools.
 
-Rather than replacing established commercial interpretation platforms, GeoForge aims to complement them through open, scriptable and reproducible computational methods.
+Rather than replacing established commercial interpretation platforms, GeoMatrix aims to complement them through open, scriptable and reproducible computational methods.
 
 ### Our Vision
 
@@ -48,7 +48,7 @@ To build a collaborative open-source ecosystem that makes computational geoscien
 
 ## Key Features
 
-GeoForge is being developed as a collection of interconnected scientific modules.
+GeoMatrix is being developed as a collection of interconnected scientific modules.
 
 | Module | Description | Development Status |
 |---|---|---|
@@ -69,12 +69,12 @@ GeoForge is being developed as a collection of interconnected scientific modules
 
 # Project Architecture
 
-GeoForge follows a modular architecture designed to support independent development, testing and future expansion.
+GeoMatrix follows a modular architecture designed to support independent development, testing and future expansion.
 
 The architecture separates data handling, scientific algorithms, visualisation and machine learning functionality.
 
 ```text
-GeoForge
+GeoMatrix
 │
 ├── Data Handling
 │   ├── Well Logs
@@ -134,7 +134,7 @@ Planned capabilities:
 ### Planned API
 
 ```python
-from geoforge.io.well import read_las
+from geomatrix.io.well import read_las
 
 well = read_las("example.las")
 
@@ -256,7 +256,7 @@ Each algorithm will include mathematical documentation, parameter descriptions, 
 
 ## 7. Petrophysical Analysis
 
-GeoForge will eventually include an independent petrophysical calculation framework.
+GeoMatrix will eventually include an independent petrophysical calculation framework.
 
 Planned functionality:
 
@@ -275,7 +275,7 @@ Scientific assumptions and configurable parameters will be exposed rather than h
 
 ## 8. Machine Learning and Deep Learning
 
-Computational intelligence will be a major future component of GeoForge.
+Computational intelligence will be a major future component of GeoMatrix.
 
 ### Machine Learning
 
@@ -306,7 +306,7 @@ PyTorch and other computationally intensive dependencies will remain optional.
 
 # Technology Stack
 
-GeoForge will use established scientific Python technologies.
+GeoMatrix will use established scientific Python technologies.
 
 | Category | Technologies |
 |---|---|
@@ -332,7 +332,7 @@ Optional dependencies will be organised into separate installation groups to avo
 
 # Installation
 
-GeoForge is currently under development.
+GeoMatrix is currently under development.
 
 Installation instructions will be updated as the first functional release becomes available.
 
@@ -341,9 +341,9 @@ Installation instructions will be updated as the first functional release become
 Clone the repository:
 
 ```bash
-git clone https://github.com/Ashraf-ISM/GeoForge.git
+git clone https://github.com/Ashraf-ISM/GeoMatrix.git
 
-cd GeoForge
+cd GeoMatrix
 ```
 
 Create a virtual environment:
@@ -376,7 +376,7 @@ pytest
 
 # Development Roadmap
 
-GeoForge will be developed incrementally, prioritising scientific reliability, modularity and practical usability.
+GeoMatrix will be developed incrementally, prioritising scientific reliability, modularity and practical usability.
 
 ## Phase 0 — Project Foundation
 
@@ -392,15 +392,15 @@ GeoForge will be developed incrementally, prioritising scientific reliability, m
 
 ## Phase 1 — Well-log Data Handling
 
-- [ ] LAS file reader.
-- [ ] LAS file writer.
-- [ ] Well data model.
-- [ ] Curve management.
-- [ ] Well metadata extraction.
-- [ ] Depth management.
-- [ ] DataFrame integration.
-- [ ] Multi-well collection.
-- [ ] Unit tests and examples.
+- [x] LAS file reader.
+- [x] LAS file writer.
+- [x] Well data model.
+- [x] Curve management.
+- [x] Well metadata extraction.
+- [x] Depth management.
+- [x] DataFrame integration.
+- [x] Multi-well collection.
+- [x] Unit tests and examples.
 
 ## Phase 2 — Well-log Processing and QC
 
@@ -489,7 +489,7 @@ GeoForge will be developed incrementally, prioritising scientific reliability, m
 
 # Future Upgrades
 
-Beyond the initial development roadmap, GeoForge is intended to evolve into a broader computational geoscience platform.
+Beyond the initial development roadmap, GeoMatrix is intended to evolve into a broader computational geoscience platform.
 
 Potential future directions include:
 
@@ -542,7 +542,7 @@ These are long-term possibilities, not commitments for the initial releases.
 
 # Design Philosophy
 
-GeoForge is guided by the following principles:
+GeoMatrix is guided by the following principles:
 
 **Open Science**
 
@@ -572,7 +572,7 @@ Encourage contributions from researchers, students, geoscientists and software d
 
 # Contributing
 
-GeoForge is intended to be a community-driven open-source project.
+GeoMatrix is intended to be a community-driven open-source project.
 
 Contributions are welcome from anyone interested in computational geoscience, scientific computing and open-source software.
 
@@ -605,7 +605,7 @@ Good first issues will be identified to help new contributors get started.
 
 # Testing and Scientific Validation
 
-Scientific reliability is a central requirement of GeoForge.
+Scientific reliability is a central requirement of GeoMatrix.
 
 The project aims to maintain:
 
@@ -640,7 +640,7 @@ Documentation website: Coming soon.
 
 # Community and Collaboration
 
-GeoForge welcomes collaboration across the geoscience and scientific Python communities.
+GeoMatrix welcomes collaboration across the geoscience and scientific Python communities.
 
 The project aims to encourage interactions between:
 
@@ -657,7 +657,7 @@ Ideas, discussions, feature proposals and scientific contributions are welcome.
 
 # Citation
 
-If you use GeoForge in academic research, please cite the project using the citation information provided in `CITATION.cff` once the initial release is published.
+If you use GeoMatrix in academic research, please cite the project using the citation information provided in `CITATION.cff` once the initial release is published.
 
 A formal software citation will be established for the first stable release.
 
@@ -665,7 +665,7 @@ A formal software citation will be established for the first stable release.
 
 # Licence
 
-GeoForge is intended to be distributed under the **BSD 3-Clause License**.
+GeoMatrix is intended to be distributed under the **BSD 3-Clause License**.
 
 This permissive licence allows academic, research and commercial use while retaining the required copyright and licence notices.
 
@@ -675,11 +675,11 @@ See [LICENSE](LICENSE) for details.
 
 # Acknowledgements
 
-GeoForge builds upon the broader open-source scientific Python ecosystem.
+GeoMatrix builds upon the broader open-source scientific Python ecosystem.
 
 We acknowledge the developers and communities behind NumPy, SciPy, Pandas, lasio, segyio, Xarray, Matplotlib, Scikit-learn, PyTorch and other open-source scientific technologies.
 
-Their work makes projects like GeoForge possible.
+Their work makes projects like GeoMatrix possible.
 
 ---
 
@@ -691,6 +691,6 @@ Their work makes projects like GeoForge possible.
 
 If you find this project interesting, consider giving it a ⭐ on GitHub and contributing to its development.
 
-**GeoForge — Building Open Tools for Computational Geoscience.**
+**GeoMatrix — Building Open Tools for Computational Geoscience.**
 
 </div>

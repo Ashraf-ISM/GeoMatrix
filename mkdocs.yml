@@ -1,8 +1,8 @@
-site_name: GeoForge
+site_name: GeoMatrix
 site_description: Building Open Tools for Computational Geoscience.
-site_url: https://ashraf-ism.github.io/GeoForge/
-repo_url: https://github.com/Ashraf-ISM/GeoForge
-repo_name: Ashraf-ISM/GeoForge
+site_url: https://ashraf-ism.github.io/GeoMatrix/
+repo_url: https://github.com/Ashraf-ISM/GeoMatrix
+repo_name: Ashraf-ISM/GeoMatrix
 edit_uri: edit/main/docs/
 
 theme:
@@ -42,13 +42,20 @@ markdown_extensions:
   - admonition
   - pymdownx.highlight
   - pymdownx.superfences
+  - pymdownx.arithmatex:
+      generic: true
   - toc:
       permalink: true
+
+extra_javascript:
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
 
 nav:
   - Home: index.md
   - Installation: installation.md
   - Getting started: getting-started.md
+  - Tutorials:
+      - Well logs: tutorials/well-logs.md
   - API reference: api.md
   - Scientific methods: scientific-methods.md
   - Developer guide: developer-guide.md

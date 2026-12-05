@@ -1,4 +1,4 @@
-"""Single source of truth for the GeoForge version.
+"""Single source of truth for the GeoMatrix version.
 
 The version follows `PEP 440 <https://peps.python.org/pep-0440/>`_ and
 `Semantic Versioning <https://semver.org/>`_. ``pyproject.toml`` reads this file

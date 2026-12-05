@@ -1,11 +1,11 @@
 # Installation
 
-GeoForge requires **Python 3.10 or newer** and runs on Linux, Windows and macOS.
+GeoMatrix requires **Python 3.10 or newer** and runs on Linux, Windows and macOS.
 It is not yet on PyPI, so install from source.
 
 ```bash
-git clone https://github.com/Ashraf-ISM/GeoForge.git
-cd geoforge
+git clone https://github.com/Ashraf-ISM/GeoMatrix.git
+cd geomatrix
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e .
@@ -24,7 +24,8 @@ Only NumPy, SciPy and pandas are installed by default.
 
 | Extra           | Installs                                  |
 | --------------- | ----------------------------------------- |
-| `well`          | lasio, dlisio                             |
+| `well`          | lasio (LAS files)                         |
+| `dlis`          | dlisio (reserved for the future DLIS reader) |
 | `seismic`       | segyio, xarray, dask, zarr                |
 | `visualization` | matplotlib, plotly                        |
 | `ml`            | scikit-learn, xgboost                     |
@@ -39,5 +40,5 @@ pip install -e ".[well,visualization]"
 ## Verify
 
 ```bash
-python -c "import geoforge; print(geoforge.__version__)"
+python -c "import geomatrix; print(geomatrix.__version__)"
 ```

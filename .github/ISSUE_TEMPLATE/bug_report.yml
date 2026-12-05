@@ -20,8 +20,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: GeoForge version
-      placeholder: "python -c 'import geoforge; print(geoforge.__version__)'"
+      label: GeoMatrix version
+      placeholder: "python -c 'import geomatrix; print(geomatrix.__version__)'"
     validations:
       required: true
   - type: input

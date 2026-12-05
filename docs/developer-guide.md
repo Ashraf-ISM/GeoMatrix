@@ -13,7 +13,7 @@ pre-commit install
 | Task               | Command                                   |
 | ------------------ | ----------------------------------------- |
 | Run tests          | `pytest`                                  |
-| Coverage           | `pytest --cov=geoforge`                   |
+| Coverage           | `pytest --cov=geomatrix`                   |
 | Lint               | `ruff check .`                            |
 | Format             | `ruff format .`                           |
 | Type check         | `mypy`                                    |
@@ -22,11 +22,11 @@ pre-commit install
 
 ## Versioning
 
-The single source of truth is `geoforge/_version.py`. Follow Semantic Versioning
+The single source of truth is `geomatrix/_version.py`. Follow Semantic Versioning
 and record every user-visible change in `CHANGELOG.md`.
 
 ## Repository layout
 
 Directories are created only when needed; the target architecture is described in
-the project roadmap. Currently: `geoforge/` (package), `tests/unit`,
+the project roadmap. Currently: `geomatrix/` (package), `tests/unit`,
 `tests/integration`, `docs/`.

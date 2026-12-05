@@ -1,13 +1,13 @@
-# GeoForge
+# GeoMatrix
 
 *Building Open Tools for Computational Geoscience.*
 
-GeoForge is an open-source Python library of reusable, scientifically validated
+GeoMatrix is an open-source Python library of reusable, scientifically validated
 algorithms for computational geoscience: well-log and seismic data handling,
 processing and (later) machine-learning workflows with reproducible benchmarks.
 
 !!! warning "Pre-alpha"
-    GeoForge is at Phase 0 (project foundation). No scientific functionality is
+    GeoMatrix is at Phase 0 (project foundation). No scientific functionality is
     available yet and APIs will change before the first release.
 
 ## Roadmap

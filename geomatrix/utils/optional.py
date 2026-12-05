@@ -5,7 +5,7 @@ from __future__ import annotations
 import importlib
 from types import ModuleType
 
-from geoforge.exceptions import OptionalDependencyError
+from geomatrix.exceptions import OptionalDependencyError
 
 
 def import_optional(module: str, extra: str) -> ModuleType:
@@ -16,7 +16,7 @@ def import_optional(module: str, extra: str) -> ModuleType:
     module : str
         Importable module name, e.g. ``"lasio"``.
     extra : str
-        Name of the GeoForge extra that installs the module, e.g. ``"well"``.
+        Name of the GeoMatrix extra that installs the module, e.g. ``"well"``.
 
     Returns
     -------
@@ -38,6 +38,6 @@ def import_optional(module: str, extra: str) -> ModuleType:
     except ImportError as exc:
         msg = (
             f"The optional dependency '{module}' is required for this feature. "
-            f'Install it with: pip install "geoforge[{extra}]"'
+            f'Install it with: pip install "geomatrix[{extra}]"'
         )
         raise OptionalDependencyError(msg) from exc

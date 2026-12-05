@@ -222,7 +222,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# GeoForge: large geoscience data must never be committed; fetch public datasets at runtime.
+# GeoMatrix: large geoscience data must never be committed; fetch public datasets at runtime.
 *.sgy
 *.segy
 *.dlis

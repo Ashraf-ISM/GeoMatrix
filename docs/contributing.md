@@ -1,7 +1,7 @@
 # Contributing
 
 Please read the full guide on GitHub:
-[CONTRIBUTING.md](https://github.com/Ashraf-ISM/GeoForge/blob/main/CONTRIBUTING.md).
+[CONTRIBUTING.md](https://github.com/Ashraf-ISM/GeoMatrix/blob/main/CONTRIBUTING.md).
 
 Summary:
 

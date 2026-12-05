@@ -1,12 +1,12 @@
 cff-version: 1.2.0
-message: "If you use GeoForge in your research, please cite it using these metadata."
-title: "GeoForge: Building Open Tools for Computational Geoscience"
+message: "If you use GeoMatrix in your research, please cite it using these metadata."
+title: "GeoMatrix: Building Open Tools for Computational Geoscience"
 type: software
 version: 0.1.0.dev0
 license: BSD-3-Clause
-repository-code: "https://github.com/Ashraf-ISM/GeoForge"
+repository-code: "https://github.com/Ashraf-ISM/GeoMatrix"
 abstract: >-
-  GeoForge is an open-source Python library of validated algorithms for
+  GeoMatrix is an open-source Python library of validated algorithms for
   computational geoscience, starting with well-log data handling.
 keywords:
   - geoscience
@@ -14,6 +14,6 @@ keywords:
   - well logs
   - seismic
 authors:
-  - name: "GeoForge developers"
+  - name: "GeoMatrix developers"
 # TODO(maintainer): replace the author entry with named authors (and ORCIDs)
 # and add a release date and DOI once the first release is archived (e.g. Zenodo).

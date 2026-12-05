@@ -3,7 +3,7 @@
 ## Our pledge
 
 We as members, contributors, and maintainers pledge to make participation in
-GeoForge a harassment-free experience for everyone, regardless of age, body
+GeoMatrix a harassment-free experience for everyone, regardless of age, body
 size, disability, ethnicity, gender identity and expression, level of
 experience, education, nationality, personal appearance, race, religion, or
 sexual identity and orientation.

@@ -52,8 +52,21 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[dev,well]"
+      - run: pytest --doctest-modules geomatrix tests --cov=geomatrix --cov-report=term-missing
+
+  test-core:
+    name: Test core-only install (no optional extras)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
       - run: pip install -e ".[dev]"
-      - run: pytest --cov=geoforge --cov-report=term-missing
+      # lasio-dependent test modules skip themselves; nothing may fail.
+      - run: pytest -rs
 
   docs:
     name: Documentation build

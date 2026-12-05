@@ -8,14 +8,14 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from geoforge.exceptions import WellDataError
+from geomatrix.exceptions import WellDataError
 
 
 def as_float_array(values: ArrayLike, name: str) -> NDArray[np.float64]:
     """Convert *values* to a new one-dimensional ``float64`` array.
 
     The input is always copied, so later changes to the caller's data can never
-    leak into GeoForge objects (and vice versa).
+    leak into GeoMatrix objects (and vice versa).
 
     Parameters
     ----------
