@@ -1,108 +1,696 @@
-<p align="center">
-  <img src="docs/assets/logo.svg" alt="GeoForge logo" width="120">
-</p>
+<div align="center">
 
-<h1 align="center">GeoForge</h1>
+# GeoForge
 
-<p align="center"><em>Building Open Tools for Computational Geoscience.</em></p>
+### Building Open Tools for Computational Geoscience
 
-<p align="center">
-  <img alt="License: BSD-3-Clause" src="https://img.shields.io/badge/license-BSD--3--Clause-blue.svg">
-  <img alt="Status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-orange.svg">
-</p>
+**An open-source Python ecosystem for geophysical data processing, subsurface characterisation, scientific computing and machine learning.**
 
-GeoForge is an open-source Python library of reusable, scientifically validated
-algorithms for computational geoscience. It aims to make well-log and seismic
-data processing simpler and reproducible, and to provide a shared foundation for
-machine-learning workflows and benchmarks in the geosciences.
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
+[![License: BSD-3-Clause](https://img.shields.io/badge/License-BSD--3--Clause-green.svg)](LICENSE)
+[![Status](https://img.shields.io/badge/Development-Active-orange.svg)](#development-roadmap)
+[![Contributions](https://img.shields.io/badge/Contributions-Welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-> **Status: pre-alpha (Phase 0).** The repository foundation is in place; there
-> is no scientific functionality yet. APIs will change before the first release.
+**Well Logs · Seismic Processing · Petrophysics · Computational Geoscience · AI/ML**
 
-## Installation
+[Documentation](#documentation) · [Installation](#installation) · [Features](#key-features) · [Roadmap](#development-roadmap) · [Contributing](#contributing)
 
-GeoForge supports Python 3.10+ on Linux, Windows and macOS. It is not yet
-published on PyPI; install from source:
+</div>
+
+---
+
+## About GeoForge
+
+**GeoForge** is an open-source scientific Python project focused on developing reusable computational tools for geophysics, geology and subsurface data analysis.
+
+Geoscientific research increasingly relies on computational methods, numerical modelling, large-scale data processing and machine learning. However, scientific workflows are often fragmented across independent scripts, proprietary software and discipline-specific tools.
+
+GeoForge aims to address this gap by bringing essential computational geoscience workflows into a unified, modular and extensible Python ecosystem.
+
+The project focuses on developing transparent scientific algorithms, efficient data-processing utilities, reproducible workflows and accessible research tools.
+
+Rather than replacing established commercial interpretation platforms, GeoForge aims to complement them through open, scriptable and reproducible computational methods.
+
+### Our Vision
+
+To build a collaborative open-source ecosystem that makes computational geoscience more accessible, reproducible and extensible for researchers, students and industry professionals worldwide.
+
+### Our Mission
+
+- Develop reliable open-source tools for geophysical data processing.
+- Simplify well-log and seismic data analysis.
+- Promote reproducible computational research.
+- Integrate scientific computing with machine learning.
+- Establish common benchmarking practices for geoscience algorithms.
+- Encourage collaboration between geoscientists and software developers.
+
+---
+
+## Key Features
+
+GeoForge is being developed as a collection of interconnected scientific modules.
+
+| Module | Description | Development Status |
+|---|---|---|
+| Well-log Data Handling | LAS/DLIS reading, writing and data management | Planned |
+| Well-log Processing | QC, interpolation, filtering and normalisation | Planned |
+| Well-log Visualisation | Multi-track plots, crossplots and interactive analysis | Planned |
+| Seismic Data Handling | SEG-Y reading, geometry and trace extraction | Planned |
+| Seismic Processing | Filtering, spectral analysis and signal processing | Planned |
+| Seismic Attributes | Instantaneous attributes and structural indicators | Planned |
+| Petrophysics | Porosity, shale volume and saturation calculations | Planned |
+| Machine Learning | Lithology classification and regression | Planned |
+| Deep Learning | Seismic denoising and inversion workflows | Planned |
+| Benchmarking | Reproducible evaluation of geoscience algorithms | Planned |
+
+*Development status will be updated as individual components become functional and pass their validation requirements.*
+
+---
+
+# Project Architecture
+
+GeoForge follows a modular architecture designed to support independent development, testing and future expansion.
+
+The architecture separates data handling, scientific algorithms, visualisation and machine learning functionality.
+
+```text
+GeoForge
+│
+├── Data Handling
+│   ├── Well Logs
+│   │   ├── LAS
+│   │   ├── DLIS
+│   │   └── Well Data Models
+│   │
+│   └── Seismic
+│       ├── SEG-Y
+│       ├── Trace Data
+│       └── Seismic Geometry
+│
+├── Scientific Processing
+│   ├── Well-log Processing
+│   ├── Seismic Processing
+│   └── Signal Processing
+│
+├── Subsurface Analysis
+│   ├── Petrophysics
+│   ├── Reservoir Characterisation
+│   └── Geological Interpretation
+│
+├── Computational Intelligence
+│   ├── Machine Learning
+│   ├── Deep Learning
+│   └── Benchmarking
+│
+└── Visualisation
+    ├── Well-log Plots
+    ├── Seismic Sections
+    ├── Crossplots
+    └── Statistical Analysis
+```
+
+---
+
+# Modules and Capabilities
+
+## 1. Well-log Data Handling
+
+The first development priority is a comprehensive well-log data management framework.
+
+Planned capabilities:
+
+- LAS file reading and writing.
+- DLIS file support.
+- Well-header extraction.
+- Curve metadata management.
+- Curve selection and manipulation.
+- Depth indexing and alignment.
+- Sampling interval analysis.
+- Missing-value identification.
+- Multiple-well management.
+- DataFrame conversion.
+- Well-data validation.
+
+### Planned API
+
+```python
+from geoforge.io.well import read_las
+
+well = read_las("example.las")
+
+print(well.summary())
+
+gr = well.get_curve("GR")
+
+df = well.to_dataframe()
+```
+
+## 2. Well-log Processing and Quality Control
+
+A dedicated processing module for preparing well-log data for interpretation and computational analysis.
+
+Planned functionality:
+
+**Data quality control**
+- Missing-data analysis.
+- Duplicate depth detection.
+- Invalid measurement identification.
+- Outlier detection.
+- Curve consistency checks.
+- Automated QC reports.
+
+**Preprocessing**
+- Linear interpolation.
+- Nearest-neighbour interpolation.
+- Moving-average filtering.
+- Median filtering.
+- Gaussian smoothing.
+- Savitzky-Golay filtering.
+- Depth resampling.
+- Curve normalisation.
+
+**Statistical analysis**
+- Descriptive statistics.
+- Distribution analysis.
+- Correlation analysis.
+- Multi-well comparison.
+
+## 3. Well-log Visualisation
+
+Develop a flexible visualisation framework for scientific analysis and interpretation.
+
+Planned capabilities:
+
+- Single-curve visualisation.
+- Multi-track well-log plotting.
+- Multiple-well comparison.
+- Depth-based visualisation.
+- Crossplots.
+- Histograms.
+- Correlation matrices.
+- Interactive visualisation.
+- Export-ready publication figures.
+
+Matplotlib will be the default visualisation backend, with Plotly available for interactive analysis.
+
+## 4. Seismic Data Handling
+
+The second major development direction will focus on seismic data.
+
+Planned capabilities:
+
+- SEG-Y reading and writing.
+- Binary and trace header extraction.
+- Sampling interval inspection.
+- Trace extraction.
+- Inline and crossline extraction.
+- Time-slice extraction.
+- Seismic geometry validation.
+- 2D and 3D seismic data handling.
+- Large-volume data access.
+
+## 5. Seismic Processing
+
+Develop reusable seismic signal-processing algorithms.
+
+Planned functionality:
+
+- Trace normalisation.
+- Mean removal and detrending.
+- Band-pass filtering.
+- Low-pass and high-pass filtering.
+- Notch filtering.
+- Frequency spectrum analysis.
+- FFT-based processing.
+- RMS amplitude calculation.
+- Envelope extraction.
+- Spectral analysis.
+- Noise reduction.
+- Time-frequency analysis.
+
+Future advanced processing capabilities may include:
+
+- f-k filtering.
+- Radon transform.
+- Deconvolution.
+- Spectral whitening.
+- Advanced seismic denoising.
+
+## 6. Seismic Attributes
+
+A dedicated module for seismic attribute extraction.
+
+Planned attributes include:
+
+- RMS amplitude.
+- Instantaneous amplitude.
+- Instantaneous phase.
+- Instantaneous frequency.
+- Reflection strength.
+- Sweetness.
+- Similarity and coherence.
+- Variance.
+- Spectral decomposition.
+
+Each algorithm will include mathematical documentation, parameter descriptions, validation tests and practical examples.
+
+## 7. Petrophysical Analysis
+
+GeoForge will eventually include an independent petrophysical calculation framework.
+
+Planned functionality:
+
+- Gamma-ray shale volume estimation.
+- Density porosity.
+- Neutron-density analysis.
+- Sonic porosity.
+- Archie water saturation.
+- Effective porosity.
+- Net-to-gross calculations.
+- Reservoir flagging.
+- Petrophysical crossplots.
+- Multi-well petrophysical analysis.
+
+Scientific assumptions and configurable parameters will be exposed rather than hidden inside calculations.
+
+## 8. Machine Learning and Deep Learning
+
+Computational intelligence will be a major future component of GeoForge.
+
+### Machine Learning
+
+Potential applications:
+
+- Lithology classification.
+- Electrofacies identification.
+- Missing-log prediction.
+- Reservoir classification.
+- Well-log regression.
+- Feature engineering.
+- Cross-well model evaluation.
+
+### Deep Learning
+
+Potential applications:
+
+- Seismic denoising.
+- Seismic resolution enhancement.
+- Seismic inversion.
+- Seismic facies classification.
+- Well-log prediction.
+- Subsurface property estimation.
+
+PyTorch and other computationally intensive dependencies will remain optional.
+
+---
+
+# Technology Stack
+
+GeoForge will use established scientific Python technologies.
+
+| Category | Technologies |
+|---|---|
+| Programming Language | Python |
+| Numerical Computing | NumPy, SciPy |
+| Data Analysis | Pandas |
+| Well-log Processing | lasio, dlisio |
+| Seismic Processing | segyio |
+| Multidimensional Data | Xarray |
+| Large Data Processing | Dask, Zarr |
+| Visualisation | Matplotlib, Plotly |
+| Machine Learning | Scikit-learn, XGBoost |
+| Deep Learning | PyTorch |
+| Testing | Pytest, Hypothesis |
+| Code Quality | Ruff, MyPy |
+| Documentation | MkDocs, Mkdocstrings |
+| Automation | GitHub Actions |
+| Packaging | pyproject.toml |
+
+Optional dependencies will be organised into separate installation groups to avoid unnecessary installations.
+
+---
+
+# Installation
+
+GeoForge is currently under development.
+
+Installation instructions will be updated as the first functional release becomes available.
+
+### Development Installation
+
+Clone the repository:
 
 ```bash
-git clone https://github.com/geoforge-dev/geoforge.git
-cd geoforge
+git clone https://github.com/YOUR_USERNAME/GeoForge.git
+
+cd GeoForge
+```
+
+Create a virtual environment:
+
+```bash
+python -m venv .venv
+```
+
+Activate it:
+
+```bash
+source .venv/bin/activate
+```
+
+Install development dependencies:
+
+```bash
 pip install -e ".[dev]"
 ```
 
-Only NumPy, SciPy and pandas are installed by default. Install optional groups
-as needed:
-
-| Extra           | Purpose                                         |
-| --------------- | ----------------------------------------------- |
-| `well`          | Well-log formats (lasio, dlisio)                |
-| `seismic`       | SEG-Y and array tooling (segyio, xarray, dask, zarr) |
-| `visualization` | Matplotlib and Plotly                           |
-| `ml`            | scikit-learn, XGBoost                           |
-| `dl`            | PyTorch                                         |
-| `docs`          | MkDocs documentation toolchain                  |
-| `dev`           | Tests, linting, type checking, packaging        |
+Run tests:
 
 ```bash
-pip install -e ".[well,visualization]"
+pytest
 ```
 
-## Quick start
+*The installation commands describe the intended development workflow and will become fully supported after the package foundation is implemented.*
 
-```python
-import geoforge
+---
 
-print(geoforge.__version__)
-```
+# Development Roadmap
 
-## Planned features
+GeoForge will be developed incrementally, prioritising scientific reliability, modularity and practical usability.
 
-GeoForge is developed in gated phases; each phase must pass its acceptance
-criteria (implementation, tests, scientific validation, documentation,
-examples) before the next begins.
+## Phase 0 — Project Foundation
 
-| Phase | Module                                    | Status      |
-| ----- | ----------------------------------------- | ----------- |
-| 0     | Project foundation                        | In progress |
-| 1     | Well-log data handling (LAS, `Well`)      | Planned     |
-| 2     | Well-log preprocessing and QC             | Planned     |
-| 3     | Well-log visualisation                    | Planned     |
-| 4     | Seismic data handling (SEG-Y)             | Planned     |
-| 5     | Seismic processing                        | Planned     |
-| 6     | Seismic attributes                        | Planned     |
-| Later | Petrophysics, ML, DL, benchmarking        | Future      |
+- [ ] Repository architecture.
+- [ ] Python package configuration.
+- [ ] Dependency management.
+- [ ] Development environment.
+- [ ] Testing framework.
+- [ ] Code-quality automation.
+- [ ] Documentation framework.
+- [ ] Contribution guidelines.
+- [ ] Initial CI/CD workflow.
 
-## Documentation
+## Phase 1 — Well-log Data Handling
 
-Documentation is built with MkDocs Material from the [`docs/`](docs/) folder:
+- [ ] LAS file reader.
+- [ ] LAS file writer.
+- [ ] Well data model.
+- [ ] Curve management.
+- [ ] Well metadata extraction.
+- [ ] Depth management.
+- [ ] DataFrame integration.
+- [ ] Multi-well collection.
+- [ ] Unit tests and examples.
 
-```bash
-pip install -e ".[docs]"
-mkdocs serve
-```
+## Phase 2 — Well-log Processing and QC
 
-## Contributing
+- [ ] Missing-data analysis.
+- [ ] Interpolation methods.
+- [ ] Outlier detection.
+- [ ] Signal filtering.
+- [ ] Depth resampling.
+- [ ] Normalisation.
+- [ ] Automated QC reports.
+- [ ] Multi-well quality analysis.
 
-Contributions are very welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md)
-and the [Code of Conduct](CODE_OF_CONDUCT.md) first. Scientific contributions
-must include tests against known analytical or synthetic results.
+## Phase 3 — Well-log Visualisation
 
-## Testing
+- [ ] Single-curve plots.
+- [ ] Multi-track plotting.
+- [ ] Multiple-well comparison.
+- [ ] Crossplots.
+- [ ] Statistical visualisation.
+- [ ] Interactive Plotly support.
+- [ ] Publication-quality figure export.
 
-```bash
-pytest          # run the test suite
-ruff check .    # lint
-mypy            # type check
-```
+## Phase 4 — Seismic Data Handling
 
-Continuous integration runs these checks through GitHub Actions
-(see [`.github/workflows`](.github/workflows)).
+- [ ] SEG-Y reader.
+- [ ] SEG-Y writer.
+- [ ] Binary header extraction.
+- [ ] Trace header extraction.
+- [ ] Seismic data model.
+- [ ] Inline and crossline extraction.
+- [ ] Time-slice extraction.
+- [ ] Geometry validation.
+- [ ] Large-volume data handling.
 
-## License
+## Phase 5 — Seismic Processing
 
-GeoForge is released under the [BSD 3-Clause License](LICENSE).
+- [ ] Basic trace processing.
+- [ ] Frequency-domain analysis.
+- [ ] Band-pass filtering.
+- [ ] Spectral analysis.
+- [ ] Amplitude analysis.
+- [ ] Noise reduction.
+- [ ] Advanced signal processing.
 
-## Citation
+## Phase 6 — Seismic Attributes
 
-If you use GeoForge in your work, please cite it using [CITATION.cff](CITATION.cff)
-(GitHub's "Cite this repository" button reads this file).
+- [ ] RMS amplitude.
+- [ ] Instantaneous amplitude.
+- [ ] Instantaneous phase.
+- [ ] Instantaneous frequency.
+- [ ] Envelope.
+- [ ] Similarity and coherence.
+- [ ] Variance.
+- [ ] Spectral decomposition.
+
+## Phase 7 — Petrophysics
+
+- [ ] Shale volume.
+- [ ] Porosity estimation.
+- [ ] Water saturation.
+- [ ] Net-to-gross.
+- [ ] Reservoir identification.
+- [ ] Multi-well petrophysical workflows.
+
+## Phase 8 — Machine Learning and Deep Learning
+
+- [ ] Lithology classification.
+- [ ] Electrofacies analysis.
+- [ ] Missing-log prediction.
+- [ ] Seismic denoising.
+- [ ] Seismic inversion.
+- [ ] Model evaluation.
+- [ ] Reproducible benchmarking.
+
+## Phase 9 — Community and Stable Release
+
+- [ ] Comprehensive documentation.
+- [ ] Tutorials and example notebooks.
+- [ ] Public benchmark datasets.
+- [ ] Contributor onboarding.
+- [ ] API stabilisation.
+- [ ] PyPI distribution.
+- [ ] Version 1.0.0 release.
+
+---
+
+# Future Upgrades
+
+Beyond the initial development roadmap, GeoForge is intended to evolve into a broader computational geoscience platform.
+
+Potential future directions include:
+
+### 1. Geological Modelling Integration
+
+- Integration with open-source geological modelling frameworks.
+- Structural modelling utilities.
+- Geological surface analysis.
+- Well-to-seismic integration.
+
+### 2. Advanced Computational Geophysics
+
+- Numerical modelling.
+- Geophysical inversion.
+- Optimisation algorithms.
+- Forward modelling.
+- Uncertainty quantification.
+- Physics-informed machine learning.
+
+### 3. High-Performance Computing
+
+- GPU-accelerated processing.
+- Parallel computation.
+- Distributed processing.
+- Large-scale seismic workflows.
+- Memory-efficient data handling.
+
+### 4. Reproducible Research and Benchmarking
+
+- Standardised public datasets.
+- Reproducible experiment configurations.
+- Common evaluation metrics.
+- Algorithm comparison.
+- Research workflow tracking.
+- Publication-ready benchmark reports.
+
+### 5. Interactive Scientific Applications
+
+Future possibilities include:
+
+- Jupyter integrations.
+- Interactive well-log viewers.
+- Seismic visualisation interfaces.
+- Web-based scientific dashboards.
+- Lightweight desktop applications.
+
+These are long-term possibilities, not commitments for the initial releases.
+
+---
+
+# Design Philosophy
+
+GeoForge is guided by the following principles:
+
+**Open Science**
+
+Scientific algorithms should be accessible, transparent and reproducible.
+
+**Scientific Reliability**
+
+Numerical methods must be tested against known behaviour and documented assumptions.
+
+**Modularity**
+
+Individual components should work independently and integrate naturally with other modules.
+
+**Interoperability**
+
+Support widely used geoscience data formats and the broader scientific Python ecosystem.
+
+**Performance**
+
+Develop efficient algorithms while maintaining readability and numerical correctness.
+
+**Community**
+
+Encourage contributions from researchers, students, geoscientists and software developers.
+
+---
+
+# Contributing
+
+GeoForge is intended to be a community-driven open-source project.
+
+Contributions are welcome from anyone interested in computational geoscience, scientific computing and open-source software.
+
+You can contribute through:
+
+- Developing new algorithms.
+- Improving existing implementations.
+- Adding support for geoscience data formats.
+- Improving numerical performance.
+- Developing visualisation tools.
+- Creating tutorials and documentation.
+- Reporting bugs.
+- Validating scientific implementations.
+- Developing benchmark datasets.
+
+### Contribution Workflow
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Implement your changes.
+4. Add or update tests.
+5. Update relevant documentation.
+6. Submit a pull request.
+
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting contributions.
+
+Good first issues will be identified to help new contributors get started.
+
+---
+
+# Testing and Scientific Validation
+
+Scientific reliability is a central requirement of GeoForge.
+
+The project aims to maintain:
+
+- Unit tests for numerical algorithms.
+- Integration tests for complete workflows.
+- Synthetic datasets with known properties.
+- Edge-case validation.
+- Numerical stability checks.
+- Reproducible examples.
+- Documented algorithm assumptions.
+
+Scientific algorithms should not be considered validated solely because they produce visually reasonable outputs.
+
+---
+
+# Documentation
+
+Documentation will include:
+
+- Installation instructions.
+- Getting-started guides.
+- API references.
+- Well-log processing tutorials.
+- Seismic processing tutorials.
+- Scientific method explanations.
+- Practical examples.
+- Developer documentation.
+
+Documentation website: Coming soon.
+
+---
+
+# Community and Collaboration
+
+GeoForge welcomes collaboration across the geoscience and scientific Python communities.
+
+The project aims to encourage interactions between:
+
+- Computational geophysicists.
+- Petroleum and exploration geoscientists.
+- Geological researchers.
+- Scientific Python developers.
+- Machine learning researchers.
+- University research groups.
+
+Ideas, discussions, feature proposals and scientific contributions are welcome.
+
+---
+
+# Citation
+
+If you use GeoForge in academic research, please cite the project using the citation information provided in `CITATION.cff` once the initial release is published.
+
+A formal software citation will be established for the first stable release.
+
+---
+
+# Licence
+
+GeoForge is intended to be distributed under the **BSD 3-Clause License**.
+
+This permissive licence allows academic, research and commercial use while retaining the required copyright and licence notices.
+
+See [LICENSE](LICENSE) for details.
+
+---
+
+# Acknowledgements
+
+GeoForge builds upon the broader open-source scientific Python ecosystem.
+
+We acknowledge the developers and communities behind NumPy, SciPy, Pandas, lasio, segyio, Xarray, Matplotlib, Scikit-learn, PyTorch and other open-source scientific technologies.
+
+Their work makes projects like GeoForge possible.
+
+---
+
+<div align="center">
+
+## Building the Future of Computational Geoscience
+
+**Open Algorithms. Reproducible Research. Collaborative Science.**
+
+If you find this project interesting, consider giving it a ⭐ on GitHub and contributing to its development.
+
+**GeoForge — Building Open Tools for Computational Geoscience.**
+
+</div>
