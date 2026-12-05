@@ -1,0 +1,13 @@
+# Source of truth for the repository's GitHub labels.
+# Apply after pushing with:  bash .github/apply_labels.sh   (requires the `gh` CLI)
+- {name: "good first issue", color: "7057ff", description: "Good for newcomers"}
+- {name: "help wanted", color: "008672", description: "Extra attention is needed"}
+- {name: "beginner friendly", color: "c2e0c6", description: "Approachable without deep domain knowledge"}
+- {name: "algorithm contribution", color: "0e8a16", description: "New or improved scientific algorithm"}
+- {name: "well logs", color: "1d76db", description: "Well-log functionality"}
+- {name: "seismic", color: "5319e7", description: "Seismic functionality"}
+- {name: "petrophysics", color: "fbca04", description: "Petrophysical calculations"}
+- {name: "machine learning", color: "d93f0b", description: "ML / DL functionality"}
+- {name: "documentation", color: "0075ca", description: "Documentation improvements"}
+- {name: "testing", color: "bfd4f2", description: "Tests and validation"}
+- {name: "performance", color: "e99695", description: "Speed and memory improvements"}

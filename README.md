@@ -341,7 +341,7 @@ Installation instructions will be updated as the first functional release become
 Clone the repository:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/GeoForge.git
+git clone https://github.com/Ashraf-ISM/GeoForge.git
 
 cd GeoForge
 ```
@@ -370,7 +370,7 @@ Run tests:
 pytest
 ```
 
-*The installation commands describe the intended development workflow and will become fully supported after the package foundation is implemented.*
+*The package foundation (Phase 0) is in place: `pip install -e ".[dev]"` and `pytest` work. Optional extras: `well`, `seismic`, `visualization`, `ml`, `dl`, `docs`, `dev`.*
 
 ---
 
@@ -380,15 +380,15 @@ GeoForge will be developed incrementally, prioritising scientific reliability, m
 
 ## Phase 0 — Project Foundation
 
-- [ ] Repository architecture.
-- [ ] Python package configuration.
-- [ ] Dependency management.
-- [ ] Development environment.
-- [ ] Testing framework.
-- [ ] Code-quality automation.
-- [ ] Documentation framework.
-- [ ] Contribution guidelines.
-- [ ] Initial CI/CD workflow.
+- [x] Repository architecture.
+- [x] Python package configuration.
+- [x] Dependency management.
+- [x] Development environment.
+- [x] Testing framework.
+- [x] Code-quality automation.
+- [x] Documentation framework.
+- [x] Contribution guidelines.
+- [x] Initial CI/CD workflow.
 
 ## Phase 1 — Well-log Data Handling
 

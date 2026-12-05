@@ -1,0 +1,32 @@
+# Developer guide
+
+## Setup
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pre-commit install
+```
+
+## Everyday commands
+
+| Task               | Command                                   |
+| ------------------ | ----------------------------------------- |
+| Run tests          | `pytest`                                  |
+| Coverage           | `pytest --cov=geoforge`                   |
+| Lint               | `ruff check .`                            |
+| Format             | `ruff format .`                           |
+| Type check         | `mypy`                                    |
+| Build docs         | `pip install -e ".[docs]" && mkdocs build --strict` |
+| Build package      | `python -m build`                         |
+
+## Versioning
+
+The single source of truth is `geoforge/_version.py`. Follow Semantic Versioning
+and record every user-visible change in `CHANGELOG.md`.
+
+## Repository layout
+
+Directories are created only when needed; the target architecture is described in
+the project roadmap. Currently: `geoforge/` (package), `tests/unit`,
+`tests/integration`, `docs/`.

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="GeoForge logo">
+  <title>GeoForge</title>
+  <!-- Hexagonal badge -->
+  <polygon points="60,6 106,33 106,87 60,114 14,87 14,33" fill="#1f3a4d"/>
+  <!-- Stratigraphic layers -->
+  <path d="M22 46 Q41 38 60 46 T98 46" fill="none" stroke="#e8b44c" stroke-width="5" stroke-linecap="round"/>
+  <path d="M22 60 Q41 52 60 60 T98 60" fill="none" stroke="#d9822b" stroke-width="5" stroke-linecap="round"/>
+  <path d="M22 74 Q41 66 60 74 T98 74" fill="none" stroke="#b5532a" stroke-width="5" stroke-linecap="round"/>
+  <!-- Well-log trace -->
+  <polyline points="60,18 56,30 64,42 55,54 65,66 57,78 63,90 60,102" fill="none" stroke="#7fd1c7" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

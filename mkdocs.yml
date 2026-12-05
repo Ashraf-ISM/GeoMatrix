@@ -1,0 +1,55 @@
+site_name: GeoForge
+site_description: Building Open Tools for Computational Geoscience.
+site_url: https://ashraf-ism.github.io/GeoForge/
+repo_url: https://github.com/Ashraf-ISM/GeoForge
+repo_name: Ashraf-ISM/GeoForge
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+  palette:
+    - scheme: default
+      primary: blue grey
+      accent: amber
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - scheme: slate
+      primary: blue grey
+      accent: amber
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            docstring_style: numpy
+            show_source: false
+            show_root_heading: true
+
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Installation: installation.md
+  - Getting started: getting-started.md
+  - API reference: api.md
+  - Scientific methods: scientific-methods.md
+  - Developer guide: developer-guide.md
+  - Contributing: contributing.md
