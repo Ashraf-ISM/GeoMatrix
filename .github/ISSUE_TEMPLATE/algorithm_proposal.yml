@@ -1,0 +1,49 @@
+name: New algorithm proposal
+description: Propose a scientific algorithm for inclusion
+labels: ["algorithm contribution"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Algorithm name
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Mathematical description
+      description: Equations, inputs, outputs and parameters.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: Scientific references
+      description: Peer-reviewed papers or textbooks (with DOIs where possible).
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation plan
+      description: Synthetic signals / analytical results / public datasets used to verify correctness.
+    validations:
+      required: true
+  - type: textarea
+    id: limitations
+    attributes:
+      label: Assumptions and limitations
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: Proposed API
+      render: python
+  - type: checkboxes
+    id: licence
+    attributes:
+      label: Licensing
+      options:
+        - label: I am not copying code or data that is incompatible with BSD-3-Clause or proprietary.
+          required: true
