@@ -57,7 +57,9 @@ nav:
   - Tutorials:
       - Well logs: tutorials/well-logs.md
       - Preprocessing and QC: tutorials/well-preprocessing-qc.md
+      - Visualisation: tutorials/well-visualisation.md
   - API reference: api.md
   - Scientific methods: scientific-methods.md
   - Developer guide: developer-guide.md
+  - Publishing to PyPI: publishing.md
   - Contributing: contributing.md

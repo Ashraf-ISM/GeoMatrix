@@ -32,6 +32,10 @@
 
 ::: geomatrix.well.qc
 
+## Visualisation
+
+::: geomatrix.well.visualization
+
 ## Depth and unit algorithms
 
 ::: geomatrix.well.depth

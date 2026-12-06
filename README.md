@@ -415,13 +415,13 @@ GeoMatrix will be developed incrementally, prioritising scientific reliability, 
 
 ## Phase 3 — Well-log Visualisation
 
-- [ ] Single-curve plots.
-- [ ] Multi-track plotting.
-- [ ] Multiple-well comparison.
-- [ ] Crossplots.
-- [ ] Statistical visualisation.
-- [ ] Interactive Plotly support.
-- [ ] Publication-quality figure export.
+- [x] Single-curve plots.
+- [x] Multi-track plotting.
+- [x] Multiple-well comparison.
+- [x] Crossplots.
+- [x] Statistical visualisation.
+- [x] Interactive Plotly support.
+- [x] Publication-quality figure export.
 
 ## Phase 4 — Seismic Data Handling
 

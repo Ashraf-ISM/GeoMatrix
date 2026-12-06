@@ -9,6 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Phase 3: well-log visualisation** (`geomatrix.well.visualization`).
+  - `WellLogPlot`: multi-track log display with a depth axis shared by every
+    track (increasing downward), configurable track widths, colours, limits (also
+    reversed), log/linear scales (automatic log for resistivity), curve fill,
+    stacked headers for curves sharing a track, depth-interval selection, hatched
+    missing-data intervals, `quick()` default layouts, and `show()` / `save()`
+    (PNG, PDF, SVG; HTML via Plotly). `to_plotly()` gives the same display as an
+    optional interactive figure.
+  - Standalone plots: `plot_curve`, `plot_histogram`, `plot_crossplot` (colour by
+    depth/curve, trend line, deterministic thinning), `correlation_matrix` and
+    `plot_correlation_matrix` (Pearson/Spearman, pairwise-complete),
+    `plot_missing_data`, `plot_qc_report` and `plot_well_comparison`
+    (side by side or overlaid).
+  - `save_figure` (refuses to overwrite unless asked). Matplotlib and Plotly are
+    imported lazily; `geomatrix` still imports without them.
+  - Example `examples/well_logs/06_visualisation.py`, tutorial, and a
+    "Visualisation conventions" section in the scientific-methods page.
+- CI now installs the `visualization` extra for the tests and the type check.
+- Release tooling and documentation: `scripts/release.py` and `scripts/release.sh`
+  (one-command and interactive/desktop-launcher helper for pre-flight checks,
+  TestPyPI rehearsal, and PyPI Trusted Publishing releases) and `docs/publishing.md`.
+
+### Added (Phase 2)
+
 - **Phase 2: well-log preprocessing and quality control.**
   - Missing data: `missing_report`, `find_missing_intervals`, and constrained
     filling (`fill_missing`: linear, nearest, ffill, bfill) that **requires** an

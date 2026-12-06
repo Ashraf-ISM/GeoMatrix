@@ -35,7 +35,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev,well,visualization]"
       - run: mypy
 
   test:
@@ -52,7 +52,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install --upgrade pip
-      - run: pip install -e ".[dev,well]"
+      - run: pip install -e ".[dev,well,visualization]"
       - run: pytest --doctest-modules geomatrix tests --cov=geomatrix --cov-report=term-missing
 
   test-core:

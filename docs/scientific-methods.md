@@ -244,3 +244,87 @@ strictly valid JSON (`NaN` becomes `null`).
 **Limitation.** A clean report means no *detectable* problem. Thresholds and
 built-in ranges are triage conventions, not standards.
 
+---
+
+# Visualisation (Phase 3)
+
+Plots are *views of the data*, not analyses. The conventions below are what a
+figure guarantees, and the caveats are what it cannot.
+
+## Visualisation conventions
+
+- **Depth axis.** Depth increases downward and is the *same* axis for every track
+  (shared y axis). Samples are drawn in ascending depth order on copies, so unsorted
+  or repeated depths never produce zig-zag lines and the well is never changed.
+- **Windows.** For a depth window $[t, b]$ the samples inside it plus one neighbour on
+  each side are drawn, so lines run to the edge of the window.
+- **Missing data.** `NaN`/`inf` break the line. A valid sample whose neighbours are
+  both missing would produce no segment, so it is drawn as a small marker. Depth
+  spans where all curves of a track are missing are hatched; span edges lie halfway
+  to the neighbouring valid samples.
+- **Automatic limits.** Linear axes cover the data in the window plus 5 %
+  $(\min - 0.05\,R,\ \max + 0.05\,R)$ with $R = \max - \min$; log axes pad
+  multiplicatively by $(\max/\min)^{0.05}$ and ignore non-positive values.
+  Reversed limits draw an axis right-to-left.
+- **Log scale rule.** `scale="auto"` is logarithmic only for resistivity curves
+  (recognised mnemonics) whose valid values are all strictly positive. A log axis
+  never draws non-positive values.
+
+## Histogram
+
+Bins follow `numpy.histogram_bin_edges` (`"auto"` = larger of Sturges,
+$\lceil\log_2 n\rceil + 1$, and Freedman-Diaconis, width $2\,\mathrm{IQR}\,n^{-1/3}$).
+Logarithmic axes use bins equally spaced in $\log_{10}$. Only valid samples are used
+and $n$ is printed on each panel. **Limitation:** the shape depends on the bin
+width; very small $n$ or sticky (rounded) data produce misleading histograms.
+
+## Crossplot
+
+Points are the samples where *all* plotted curves are valid. More than `max_points`
+(default 50 000) are thinned with a regular stride
+$i_k = \mathrm{round}\big(k\,(N-1)/(m-1)\big)$ — deterministic and spanning the whole
+interval — and the title states "m of N points". The optional trend line is the
+ordinary least-squares fit $y = a x + b$ (in $\log_{10}$ space for log axes), with
+$R^2 = 1 - \sum (y_i-\hat y_i)^2 / \sum (y_i-\bar y)^2$ computed on **all** valid
+points.
+
+**Limitation.** Neighbouring log samples are strongly autocorrelated, so the nominal
+sample count overstates the information content; $R^2$ is descriptive and must not
+be used for significance testing. OLS ignores error in $x$ and assumes a single
+population: crossplots mixing lithologies will mislead.
+
+## Correlation matrix
+
+Each coefficient uses the samples where *both* curves are valid (pairwise-complete
+observations), so different cells may rest on different numbers of samples;
+coefficients with fewer than `min_periods` overlapping samples are undefined (blank).
+Pearson $r = \operatorname{cov}(x,y)/(\sigma_x\sigma_y)$ measures linear association;
+Spearman is Pearson's $r$ of the *ranks*, robust to outliers and monotonic
+non-linearity (e.g. resistivity versus porosity). The colour scale is fixed to
+$[-1, 1]$ so figures are comparable.
+
+**Limitation.** Logs share depth trends (compaction, lithology cycles), so a large
+$|r|$ does not imply a physical relationship, and $r$ depends on the interval chosen
+and mixes units. Constant curves have no correlation.
+
+## Missing-data map
+
+Rows are depth, columns are curves, dark cells are missing samples. For wells with
+more than `max_rows` samples, consecutive samples are condensed into blocks and a
+block is dark if **any** of its samples is missing, so a single missing sample can
+never disappear.
+
+## Interactive (Plotly) rendering
+
+The Plotly figure is built from the same decisions as the Matplotlib one (shared
+`curve_data`): identical windows, limits, scales and colours. Differences are
+presentation only (Plotly cannot place stacked header axes outside the plot area, so
+room is reserved inside the figure).
+
+**Validation.** Figures are validated structurally rather than by eye: the drawn
+line data equal the well data (gaps preserved), every axes shares one inverted depth
+range, track widths are proportional, hatched spans cover exactly the missing
+intervals, correlation matrices equal NumPy/SciPy, histogram counts equal the number
+of valid samples, and saved PNG/PDF/SVG files have the expected signatures, sizes
+and are not blank.
+
