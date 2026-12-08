@@ -22,6 +22,7 @@ from geomatrix.well.visualization.advanced import (
     plot_outlier_diagnostics,
     plot_pairplot,
     plot_pickett,
+    plot_qc_report_plotly,
 )
 from geomatrix.well.visualization.logplot import (
     TEMPLATES,
@@ -78,6 +79,7 @@ __all__ = [
     "plot_pairplot",
     "plot_pickett",
     "plot_qc_report",
+    "plot_qc_report_plotly",
     "plot_well_comparison",
     "save_figure",
 ]

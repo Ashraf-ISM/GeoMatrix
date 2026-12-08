@@ -25,6 +25,7 @@ from geomatrix.well.models import Well
 from geomatrix.well.preprocessing._common import resolve_curves
 from geomatrix.well.preprocessing.outliers import OutlierResult
 from geomatrix.well.qc.ranges import canonical_unit, curve_family
+from geomatrix.well.qc.report import WellQCReport
 from geomatrix.well.tops import FormationTop
 from geomatrix.well.visualization import _common as c
 from geomatrix.well.visualization.plots import (
@@ -869,7 +870,7 @@ def plot_multiwell_section(
             col_widths.append(1.0)
             col_roles.append(("track", wi, ci))
         if wi < n_wells - 1:
-            col_widths.append(0.55)
+            col_widths.append(0.85)
             col_roles.append(("bridge", wi, wi + 1))
 
     plt = c.pyplot()
@@ -973,12 +974,20 @@ def plot_multiwell_section(
                             ax.text(
                                 0.5,
                                 ymid,
-                                tname,
+                                tname.replace("_", " "),
                                 ha="center",
-                                va="bottom",
-                                fontsize=7,
+                                va="center",
+                                fontsize=6.8,
                                 color=tcol,
                                 fontweight="bold",
+                                clip_on=False,
+                                bbox={
+                                    "facecolor": "white",
+                                    "alpha": 0.85,
+                                    "edgecolor": "none",
+                                    "pad": 1.2,
+                                },
+                                zorder=6,
                             )
                 if shade_zones and len(shared_names) >= 2:
                     for idx_t in range(len(shared_names) - 1):
@@ -1406,6 +1415,214 @@ def plot_curve_availability(
     return axes
 
 
+# -------------------------------------------- 8. Interactive Plotly QC Report
+def plot_qc_report_plotly(
+    report: WellQCReport,
+    *,
+    theme: str = "publication",
+    sort_by: Literal["original", "missing", "problems", "name"] = "original",
+    severities: Sequence[Literal["error", "warning", "info"]] | None = None,
+    title: str | None = None,
+) -> Any:
+    """Build an interactive Plotly dashboard for a :class:`WellQCReport`.
+
+    Displays interactive missing-data (%) bars, problem-sample counts with hover
+    tooltips, and a colour-coded Findings table.
+
+    Parameters
+    ----------
+    report : WellQCReport
+        Report to render.
+    theme : {"publication", "presentation", "dark", "high_contrast"}, optional
+        Visual theme (``"dark"`` selects ``plotly_dark``).
+    sort_by : {"original", "missing", "problems", "name"}, optional
+        Curve ordering.
+    severities : sequence of {"error", "warning", "info"}, optional
+        Filter the Findings table by severity.
+    title : str, optional
+        Optional custom dashboard title.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        Interactive dashboard figure.
+    """
+    from geomatrix.utils.optional import import_optional
+
+    c.resolve_theme(theme)
+    if sort_by not in ("original", "missing", "problems", "name"):
+        msg = (
+            "sort_by must be 'original', 'missing', 'problems' or 'name', "
+            f"got {sort_by!r}."
+        )
+        raise ValueError(msg)
+
+    go = import_optional("plotly.graph_objects", "visualization")
+    subplots = import_optional("plotly.subplots", "visualization")
+
+    problem_cols = ("n_inf", "n_null_value", "n_out_of_range", "n_outliers")
+    curves = report.curves.copy()
+    if len(curves):
+        if sort_by == "missing":
+            curves = curves.sort_values(
+                "pct_missing", ascending=False, na_position="last", kind="mergesort"
+            )
+        elif sort_by == "problems":
+            totals = curves[list(problem_cols)].fillna(0).sum(axis=1)
+            curves = curves.iloc[np.argsort(-totals.to_numpy(), kind="stable")]
+        elif sort_by == "name":
+            curves = curves.sort_index(kind="mergesort")
+
+    is_dark = theme == "dark"
+    warn_pct = float(report.settings["missing_warn_pct"])
+    sev_order = {"error": 0, "warning": 1, "info": 2}
+    issues = sorted(
+        [i for i in report.issues if severities is None or i.severity in severities],
+        key=lambda i: sev_order.get(i.severity, 9),
+    )
+
+    fig = subplots.make_subplots(
+        rows=1,
+        cols=3,
+        specs=[[{"type": "xy"}, {"type": "xy"}, {"type": "table"}]],
+        column_widths=[0.27, 0.31, 0.42],
+        subplot_titles=(
+            "Missing samples [%]",
+            "Problem samples [count]",
+            f"Findings ({len(issues)})",
+        ),
+        horizontal_spacing=0.07,
+    )
+
+    if len(curves):
+        names = list(curves.index)
+        pct = curves["pct_missing"].fillna(0.0).to_numpy(dtype=float)
+        bar_cols = ["#EF4444" if v >= warn_pct else "#0EA5E9" for v in pct]
+        fig.add_trace(
+            go.Bar(
+                y=names,
+                x=pct,
+                orientation="h",
+                marker={"color": bar_cols},
+                text=[f"{v:.1f}%" if v > 0 else "" for v in pct],
+                textposition="outside",
+                name="Missing %",
+                showlegend=False,
+                hovertemplate="%{y}: %{x:.2f}% missing<extra></extra>",
+            ),
+            row=1,
+            col=1,
+        )
+        fig.add_vline(
+            x=warn_pct,
+            line_dash="dash",
+            line_color="#D97706",
+            annotation_text=f"warn {warn_pct:g}%",
+            annotation_position="top right",
+            row=1,
+            col=1,
+        )
+        for col_name, label, colr in (
+            ("n_inf", "infinite", "#DC2626"),
+            ("n_null_value", "null value kept", "#9333EA"),
+            ("n_out_of_range", "out of range", "#F59E0B"),
+            ("n_outliers", "outliers", "#0D9488"),
+        ):
+            vals = curves[col_name].fillna(0).to_numpy(dtype=int)
+            fig.add_trace(
+                go.Bar(
+                    y=names,
+                    x=vals,
+                    orientation="h",
+                    name=label,
+                    marker={"color": colr},
+                    hovertemplate=f"%{{y}} ({label}): %{{x}}<extra></extra>",
+                ),
+                row=1,
+                col=2,
+            )
+
+    # Findings table
+    if issues:
+        sev_bg = (
+            {"error": "#3B181E", "warning": "#332814", "info": "#1E293B"}
+            if is_dark
+            else {"error": "#FEF2F2", "warning": "#FFFBEB", "info": "#F8FAFC"}
+        )
+        row_bg = [sev_bg.get(i.severity, sev_bg["info"]) for i in issues]
+        fig.add_trace(
+            go.Table(
+                columnwidth=[58, 72, 230],
+                header={
+                    "values": ["<b>Severity</b>", "<b>Curve</b>", "<b>Finding</b>"],
+                    "fill_color": "#1E293B" if is_dark else "#E2E8F0",
+                    "font": {
+                        "color": "#F8FAFC" if is_dark else "#0F172A",
+                        "size": 11,
+                    },
+                    "align": "left",
+                },
+                cells={
+                    "values": [
+                        [i.severity.upper() for i in issues],
+                        [i.curve or "—" for i in issues],
+                        [f"{i.code}: {i.message}" for i in issues],
+                    ],
+                    "fill_color": [row_bg, row_bg, row_bg],
+                    "font": {
+                        "color": "#E2E8F0" if is_dark else "#1E293B",
+                        "size": 10.5,
+                    },
+                    "align": "left",
+                    "height": 26,
+                },
+            ),
+            row=1,
+            col=3,
+        )
+    else:
+        fig.add_trace(
+            go.Table(
+                header={"values": ["<b>Status</b>"], "align": "left"},
+                cells={
+                    "values": [["No findings — all QC checks passed."]],
+                    "fill_color": "#132A1F" if is_dark else "#F0FDF4",
+                    "font": {"color": "#4ADE80" if is_dark else "#15803D"},
+                    "align": "left",
+                },
+            ),
+            row=1,
+            col=3,
+        )
+
+    status = "PASSED" if report.passed else "FAILED"
+    fig.update_yaxes(autorange="reversed", row=1, col=1)
+    fig.update_yaxes(autorange="reversed", row=1, col=2)
+    fig.update_xaxes(range=[0, 108], row=1, col=1)
+    fig.update_layout(
+        title={
+            "text": title
+            or (
+                f"QC report: {report.well['name']} - {status} "
+                f"({len(report.errors)} error(s), {len(report.warnings)} warning(s))"
+            ),
+            "x": 0.5,
+        },
+        barmode="group",
+        template="plotly_dark" if is_dark else "simple_white",
+        height=max(460, 220 + 34 * max(len(curves), len(issues), 6)),
+        legend={
+            "orientation": "h",
+            "yanchor": "bottom",
+            "y": -0.14,
+            "xanchor": "center",
+            "x": 0.44,
+        },
+        margin={"t": 85, "l": 70, "r": 25, "b": 60},
+    )
+    return fig
+
+
 __all__ = [
     "NEUTRON_DENSITY_MATRICES",
     "NEUTRON_DENSITY_POROSITY_GRID",
@@ -1418,4 +1635,5 @@ __all__ = [
     "plot_outlier_diagnostics",
     "plot_pairplot",
     "plot_pickett",
+    "plot_qc_report_plotly",
 ]

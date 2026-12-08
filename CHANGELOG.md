@@ -63,6 +63,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `plot_outlier_diagnostics`, `plot_curve_availability`, histogram stats/KDE
     (`show_stats`, `kde`), crossplot `kind="hexbin"`, and lazy plotting shortcuts
     on `Well` and `WellCollection`.
+  - **Modern customisable QC dashboards**: redesigned `plot_qc_report` with KPI
+    summary cards, open-spine bars with exact data labels, non-overlapping header
+    legends, severity-prioritised rounded finding cards flowed in physical units
+    (zero text overlap), `theme`, `sort_by`, `severities`, `max_issues`,
+    `problem_scale`, `show_kpi`, `show_values`, and `palette` options, plus
+    interactive `plot_qc_report_plotly`.
   - Runnable showcase example `examples/well_logs/07_advanced_well_and_visualisation.py`.
 
 ### Added (Phase 2)

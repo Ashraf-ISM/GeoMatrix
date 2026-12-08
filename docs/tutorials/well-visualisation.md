@@ -113,14 +113,23 @@ samples where all involved curves are valid, thin very large data sets
 ## 5. Data quality views
 
 ```python
-from geomatrix.well.visualization import plot_missing_data, plot_qc_report
+from geomatrix.well.visualization import (
+    plot_missing_data,
+    plot_qc_report,
+    plot_qc_report_plotly,
+)
 
 plot_missing_data(well)  # curves x depth map of missing samples
-plot_qc_report(well.qc_report())  # one-page QC summary
+rep = well.qc_report()
+plot_qc_report(rep)  # modern KPI + bar + card QC dashboard
+plot_qc_report(rep, theme="dark", sort_by="problems", problem_scale="linear")
+plot_qc_report_plotly(rep)  # interactive Plotly QC dashboard
 ```
 
 `plot_missing_data` condenses very long wells by marking a row dark if **any** sample
-in it is missing, so no gap can hide.
+in it is missing, so no gap can hide. `plot_qc_report` supports `theme`, `sort_by`
+(`"original"`, `"missing"`, `"problems"`, `"name"`), `severities`, `max_issues`,
+`show_kpi`, `show_values`, `problem_scale`, and custom `palette` overrides.
 
 ## 6. Comparing wells and stratigraphic sections
 

@@ -1,5 +1,7 @@
 """Tests for advanced Phase 3 visualisations and upgraded WellLogPlot features."""
 
+import itertools
+
 import numpy as np
 import pytest
 from hypothesis import given
@@ -30,6 +32,8 @@ from geomatrix.well.visualization import (
     plot_outlier_diagnostics,
     plot_pairplot,
     plot_pickett,
+    plot_qc_report,
+    plot_qc_report_plotly,
 )
 from geomatrix.well.visualization import _common as c
 
@@ -402,3 +406,56 @@ def test_enhanced_histogram_crossplot_and_lazy_shortcuts():
     assert col.plot_comparison("GR").axes
     assert col.plot_section(["GR"]).axes
     assert col.plot_curve_availability().get_gid() == "availability"
+
+
+def test_modern_qc_report_customisation_and_zero_overlap():
+    w = _rich_well()
+    rep = w.qc_report(expected_curves=["GR", "RHOB", "MISSING_CURVE"])
+    fig_dark = plot_qc_report(
+        rep,
+        theme="dark",
+        sort_by="problems",
+        severities=("error", "warning"),
+        max_issues=8,
+        show_values=True,
+        show_kpi=True,
+        problem_scale="linear",
+        palette={"n_outliers": "#22D3EE"},
+        title="Custom QC",
+    )
+    g = _gids(fig_dark)
+    assert set(g) == {"qc:missing", "qc:problems", "qc:issues"}
+    assert fig_dark._suptitle.get_text() == "Custom QC"
+
+    # Finding cards are strictly stacked without vertical overlap
+    issue_texts = g["qc:issues"].texts
+    ys = [t.get_position()[1] for t in issue_texts]
+    assert ys == sorted(ys)
+    for a, b in itertools.pairwise(ys):
+        assert b - a > 0.1  # positive physical gap in inches
+
+    # Sorting & option validation
+    fig_miss = plot_qc_report(rep, sort_by="missing", show_kpi=False, show_values=False)
+    assert set(_gids(fig_miss)) == {"qc:missing", "qc:problems", "qc:issues"}
+    fig_name = plot_qc_report(rep, sort_by="name")
+    assert set(_gids(fig_name)) == {"qc:missing", "qc:problems", "qc:issues"}
+
+    with pytest.raises(ValueError, match="sort_by"):
+        plot_qc_report(rep, sort_by="bad")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="problem_scale"):
+        plot_qc_report(rep, problem_scale="log")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="max_issues"):
+        plot_qc_report(rep, max_issues=0)
+    with pytest.raises(ValueError, match="severity"):
+        plot_qc_report(rep, severities=("critical",))  # type: ignore[arg-type]
+
+
+def test_qc_report_plotly_dashboard():
+    pytest.importorskip("plotly")
+    w = _rich_well()
+    rep = w.qc_report(expected_curves=["GR", "MISSING_CURVE"])
+    fig = plot_qc_report_plotly(rep, theme="dark", sort_by="problems")
+    assert len(fig.data) >= 6  # missing bar + 4 problem bars + findings table
+    clean = Well("CLEAN", np.arange(10.0), {"GR": np.full(10, 50.0)}).qc_report()
+    fig_clean = plot_qc_report_plotly(clean)
+    assert fig_clean.data

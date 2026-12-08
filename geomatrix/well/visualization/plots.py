@@ -16,7 +16,7 @@ Every function
 from __future__ import annotations
 
 import warnings
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
@@ -856,139 +856,632 @@ def import_colors() -> Any:
 
 
 # ------------------------------------------------------------------- QC report
-def plot_qc_report(
-    report: WellQCReport, *, figsize: tuple[float, float] | None = None
-) -> Figure:
-    """Draw a one-page visual summary of a :class:`~geomatrix.well.WellQCReport`.
+_QC_LIGHT_PALETTE: dict[str, str] = {
+    "missing": "#0EA5E9",
+    "missing_high": "#EF4444",
+    "missing_warn": "#D97706",
+    "n_inf": "#DC2626",
+    "n_null_value": "#9333EA",
+    "n_out_of_range": "#F59E0B",
+    "n_outliers": "#0D9488",
+    "error": "#B91C1C",
+    "error_bg": "#FEF2F2",
+    "error_accent": "#DC2626",
+    "warning": "#92400E",
+    "warning_bg": "#FFFBEB",
+    "warning_accent": "#D97706",
+    "info": "#334155",
+    "info_bg": "#F8FAFC",
+    "info_accent": "#64748B",
+    "pass": "#15803D",
+    "pass_bg": "#F0FDF4",
+    "fail": "#B91C1C",
+    "fail_bg": "#FEF2F2",
+    "card_bg": "#F8FAFC",
+    "card_edge": "#E2E8F0",
+    "muted": "#64748B",
+}
 
-    Left: percentage missing per curve (with the report's warning threshold).
-    Middle: counts of problem samples per curve (infinite, unconverted null value,
-    out of range, flagged outliers). Right/bottom: the list of findings, coloured by
-    severity. The title states PASSED or FAILED.
+_QC_DARK_PALETTE: dict[str, str] = {
+    "missing": "#38BDF8",
+    "missing_high": "#F87171",
+    "missing_warn": "#FBBF24",
+    "n_inf": "#F87171",
+    "n_null_value": "#C084FC",
+    "n_out_of_range": "#FBBF24",
+    "n_outliers": "#2DD4BF",
+    "error": "#FCA5A5",
+    "error_bg": "#2B161B",
+    "error_accent": "#EF4444",
+    "warning": "#FCD34D",
+    "warning_bg": "#2A2212",
+    "warning_accent": "#F59E0B",
+    "info": "#CBD5E1",
+    "info_bg": "#1E2633",
+    "info_accent": "#94A3B8",
+    "pass": "#4ADE80",
+    "pass_bg": "#132A1F",
+    "fail": "#F87171",
+    "fail_bg": "#2B161B",
+    "card_bg": "#1C2430",
+    "card_edge": "#334155",
+    "muted": "#94A3B8",
+}
+
+_SEVERITY_ORDER: dict[str, int] = {"error": 0, "warning": 1, "info": 2}
+
+
+def _format_count_tick(value: float, _pos: int) -> str:
+    """Format symlog/linear count ticks cleanly (0, 1, 10, 100, 1k)."""
+    if value <= 0:
+        return "0"
+    if value >= 1000 and value % 1000 == 0:
+        return f"{int(value // 1000)}k"
+    if value >= 1 and float(value).is_integer():
+        return f"{int(value)}"
+    return f"{value:g}"
+
+
+def _style_open_axes(ax: Any, *, dark: bool) -> None:
+    """Hide top/right spines and apply subtle border styling."""
+    edge = "#334155" if dark else "#CBD5E1"
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.spines["left"].set_color(edge)
+    ax.spines["bottom"].set_color(edge)
+
+
+def plot_qc_report(
+    report: WellQCReport,
+    *,
+    figsize: tuple[float, float] | None = None,
+    theme: str = "publication",
+    title: str | None = None,
+    sort_by: Literal["original", "missing", "problems", "name"] = "original",
+    severities: Sequence[Literal["error", "warning", "info"]] | None = None,
+    max_issues: int = 12,
+    show_values: bool = True,
+    show_kpi: bool = True,
+    problem_scale: Literal["symlog", "linear"] = "symlog",
+    palette: Mapping[str, str] | None = None,
+) -> Figure:
+    """Draw a modern, customisable one-page dashboard for a :class:`WellQCReport`.
+
+    Top (optional): KPI summary cards (status, samples/depth, completeness,
+    sampling regularity, and findings counts). Left: percentage missing per
+    curve with warning threshold. Middle: grouped problem counts per curve
+    (infinite, unconverted null value, out of range, flagged outliers) with
+    non-overlapping header legend and value labels. Right: colour-coded finding
+    cards dynamically flowed in physical units so lines never overlap.
 
     Parameters
     ----------
     report : WellQCReport
         Report to draw (see :meth:`geomatrix.well.Well.qc_report`).
     figsize : tuple of float, optional
-        Figure size in inches.
+        Figure size in inches (auto-sized to fit all curves and finding cards).
+    theme : {"publication", "presentation", "dark", "high_contrast"}, optional
+        Visual theme (default ``"publication"``).
+    title : str, optional
+        Custom figure title (default includes well name, PASSED/FAILED status,
+        and error/warning counts).
+    sort_by : {"original", "missing", "problems", "name"}, optional
+        Order curves as stored (default), worst missingness first, most problem
+        samples first, or alphabetically.
+    severities : sequence of {"error", "warning", "info"}, optional
+        Restrict the Findings panel to selected severities.
+    max_issues : int, optional
+        Maximum finding cards shown before summarising overflow (default 12).
+    show_values : bool, optional
+        Annotate non-zero bars with exact percentages / counts (default ``True``).
+    show_kpi : bool, optional
+        Display the top KPI summary ribbon (default ``True``).
+    problem_scale : {"symlog", "linear"}, optional
+        Horizontal axis scale for the problem-count panel (default ``"symlog"``).
+    palette : mapping of str to str, optional
+        Optional colour overrides for keys such as ``"missing"``, ``"n_outliers"``,
+        ``"error_accent"``, ``"warning_accent"``, etc.
 
     Returns
     -------
     matplotlib.figure.Figure
         Figure with axes ``gid`` ``"qc:missing"``, ``"qc:problems"`` and
         ``"qc:issues"``.
+
+    Raises
+    ------
+    ValueError
+        If *sort_by*, *problem_scale*, *theme*, *severities*, or *max_issues*
+        is invalid.
     """
-    plt = c.pyplot()
-    curves = report.curves
-    n = len(curves)
-    size = figsize or (11.0, max(4.5, 1.2 + 0.45 * max(n, 6)))
-    with c.rc_context():
-        fig, (ax1, ax2, ax3) = plt.subplots(
-            1, 3, figsize=size, gridspec_kw={"width_ratios": [1.0, 1.1, 1.6]}
+    import textwrap
+
+    if sort_by not in ("original", "missing", "problems", "name"):
+        msg = (
+            "sort_by must be 'original', 'missing', 'problems' or 'name', "
+            f"got {sort_by!r}."
         )
+        raise ValueError(msg)
+    if problem_scale not in ("symlog", "linear"):
+        msg = f"problem_scale must be 'symlog' or 'linear', got {problem_scale!r}."
+        raise ValueError(msg)
+    if max_issues < 1:
+        msg = f"max_issues must be at least 1, got {max_issues}."
+        raise ValueError(msg)
+    if severities is not None:
+        bad = [s for s in severities if s not in _SEVERITY_ORDER]
+        if bad:
+            msg = f"Unknown severity filter(s) {bad}; use 'error', 'warning', 'info'."
+            raise ValueError(msg)
+    c.resolve_theme(theme)
+
+    dark = theme == "dark"
+    pal = dict(_QC_DARK_PALETTE if dark else _QC_LIGHT_PALETTE)
+    if palette:
+        pal.update(palette)
+
+    problem_cols = ("n_inf", "n_null_value", "n_out_of_range", "n_outliers")
+    curves = report.curves.copy()
+    if len(curves):
+        if sort_by == "missing":
+            curves = curves.sort_values(
+                "pct_missing", ascending=False, na_position="last", kind="mergesort"
+            )
+        elif sort_by == "problems":
+            totals = curves[list(problem_cols)].fillna(0).sum(axis=1)
+            curves = curves.iloc[np.argsort(-totals.to_numpy(), kind="stable")]
+        elif sort_by == "name":
+            curves = curves.sort_index(kind="mergesort")
+    n = len(curves)
+
+    # Filter and prioritise issues: error -> warning -> info (stable within tier)
+    filtered_issues = [
+        i for i in report.issues if severities is None or i.severity in severities
+    ]
+    ordered_issues = sorted(
+        filtered_issues, key=lambda i: _SEVERITY_ORDER.get(i.severity, 9)
+    )
+    shown_issues = ordered_issues[:max_issues]
+    n_overflow = len(ordered_issues) - len(shown_issues)
+
+    # Pre-wrap every finding to compute exact physical height (zero overlap!)
+    wrap_chars = 70
+    wrapped_cards: list[tuple[str, list[str]]] = []
+    for iss in shown_issues:
+        header = f"[{iss.severity}] {iss.code}" + (
+            f" ({iss.curve})" if iss.curve else ""
+        )
+        full_text = f"{header}: {iss.message}"
+        lines = textwrap.wrap(full_text, width=wrap_chars)
+        if len(lines) > 3:
+            lines = [*lines[:2], lines[2][: wrap_chars - 3].rstrip() + "..."]
+        wrapped_cards.append((iss.severity, lines))
+
+    line_h_in = 0.165
+    card_pad_in = 0.13
+    card_gap_in = 0.08
+    issues_h_in = sum(
+        len(lines) * line_h_in + card_pad_in + card_gap_in for _, lines in wrapped_cards
+    )
+    if n_overflow > 0:
+        issues_h_in += 0.28
+    if not wrapped_cards:
+        issues_h_in = 0.6
+
+    bars_h_in = max(3.6, 0.48 * max(n, 5))
+    body_h_in = max(bars_h_in, issues_h_in)
+    kpi_h_in = 0.86 if show_kpi else 0.0
+    top_in = 0.54 + kpi_h_in + 0.82  # title + KPI ribbon + panel titles/legends
+    bottom_in = 0.62
+    default_w = 14.4
+    default_h = body_h_in + top_in + bottom_in
+    fig_w, fig_h = figsize if figsize is not None else (default_w, default_h)
+
+    plt = c.pyplot()
+    patches_mod = import_optional("matplotlib.patches", "visualization")
+    ticker_mod = import_optional("matplotlib.ticker", "visualization")
+
+    with c.rc_context(theme=theme):
+        fig = plt.figure(figsize=(fig_w, fig_h))
+        status = "PASSED" if report.passed else "FAILED"
+        main_title = (
+            title
+            if title is not None
+            else (
+                f"QC report: {report.well['name']} - {status} "
+                f"({len(report.errors)} error(s), {len(report.warnings)} warning(s))"
+            )
+        )
+        fig.suptitle(
+            main_title,
+            y=1.0 - 0.12 / fig_h,
+            va="top",
+            fontsize=12,
+            fontweight="bold",
+            color=pal["pass"] if report.passed else pal["fail"],
+        )
+
+        # Optional modern KPI summary ribbon (no gid -> invisible to _by_gid)
+        if show_kpi:
+            kpi_top = 1.0 - 0.46 / fig_h
+            kpi_bottom = kpi_top - 0.66 / fig_h
+            ax_kpi = fig.add_axes([0.04, kpi_bottom, 0.92, kpi_top - kpi_bottom])
+            ax_kpi.set_xlim(0.0, 1.0)
+            ax_kpi.set_ylim(0.0, 1.0)
+            ax_kpi.axis("off")
+
+            n_samples = int(report.well["n_samples"])
+            depth_unit = str(report.well.get("depth_unit", "") or "")
+            top_d = report.depth.get("top")
+            base_d = report.depth.get("base")
+            depth_str = (
+                f"{float(top_d):.1f}-{float(base_d):.1f} {depth_unit}".strip()
+                if top_d is not None
+                and base_d is not None
+                and np.isfinite(top_d)
+                and np.isfinite(base_d)
+                else "n/a"
+            )
+            completeness = (
+                float(100.0 - curves["pct_missing"].fillna(100.0).mean())
+                if n
+                else float("nan")
+            )
+            comp_str = (
+                f"{completeness:.1f}% valid" if np.isfinite(completeness) else "n/a"
+            )
+            step_val = report.sampling.get("step")
+            reg_str = "Regular" if report.sampling.get("is_regular") else "Irregular"
+            step_str = (
+                f"Δ={float(step_val):g} {depth_unit}".strip()
+                if step_val is not None and np.isfinite(step_val)
+                else "step n/a"
+            )
+            n_info = sum(1 for i in report.issues if i.severity == "info")
+
+            kpi_items = [
+                (
+                    "QC STATUS",
+                    status,
+                    f"{len(report.errors)} err · {len(report.warnings)} warn",
+                    pal["pass_bg"] if report.passed else pal["fail_bg"],
+                    pal["pass"] if report.passed else pal["fail"],
+                ),
+                (
+                    "SAMPLES & DEPTH",
+                    f"{n_samples:,}",
+                    depth_str,
+                    pal["card_bg"],
+                    "#E8EEF5" if dark else "#0F172A",
+                ),
+                (
+                    "CURVES & DATA",
+                    f"{n} curves",
+                    comp_str,
+                    pal["card_bg"],
+                    "#E8EEF5" if dark else "#0F172A",
+                ),
+                (
+                    "SAMPLING",
+                    reg_str,
+                    f"{step_str} · {report.duplicates['n_duplicate_depths']} dups",
+                    pal["card_bg"],
+                    "#E8EEF5" if dark else "#0F172A",
+                ),
+                (
+                    "FINDINGS",
+                    f"{len(report.issues)} total",
+                    f"{len(report.errors)}E / {len(report.warnings)}W / {n_info}I",
+                    pal["card_bg"],
+                    "#E8EEF5" if dark else "#0F172A",
+                ),
+            ]
+            gap_x = 0.018
+            card_w = (1.0 - gap_x * (len(kpi_items) - 1)) / len(kpi_items)
+            for idx_k, (klabel, kval, ksub, bg_c, val_c) in enumerate(kpi_items):
+                x0 = idx_k * (card_w + gap_x)
+                box = patches_mod.FancyBboxPatch(
+                    (x0, 0.04),
+                    card_w,
+                    0.92,
+                    boxstyle="round,pad=0.0,rounding_size=0.025",
+                    facecolor=bg_c,
+                    edgecolor=pal["card_edge"],
+                    linewidth=0.9,
+                    transform=ax_kpi.transAxes,
+                )
+                ax_kpi.add_patch(box)
+                ax_kpi.text(
+                    x0 + 0.012,
+                    0.80,
+                    klabel,
+                    fontsize=6.8,
+                    fontweight="bold",
+                    color=pal["muted"],
+                    va="top",
+                    ha="left",
+                    transform=ax_kpi.transAxes,
+                )
+                ax_kpi.text(
+                    x0 + 0.012,
+                    0.46,
+                    kval,
+                    fontsize=10.5,
+                    fontweight="bold",
+                    color=val_c,
+                    va="center",
+                    ha="left",
+                    transform=ax_kpi.transAxes,
+                )
+                ax_kpi.text(
+                    x0 + 0.012,
+                    0.13,
+                    ksub,
+                    fontsize=7.0,
+                    color=pal["muted"],
+                    va="bottom",
+                    ha="left",
+                    transform=ax_kpi.transAxes,
+                )
+
+        # Three main panels via GridSpec with guaranteed headroom for legends
+        gs_top = 1.0 - top_in / fig_h
+        gs_bot = bottom_in / fig_h
+        if gs_top <= gs_bot + 0.15:
+            gs_top, gs_bot = 0.78, 0.10
+        gs = fig.add_gridspec(
+            1,
+            3,
+            left=0.085,
+            right=0.975,
+            top=gs_top,
+            bottom=gs_bot,
+            wspace=0.28,
+            width_ratios=[1.0, 1.25, 1.85],
+        )
+        ax1 = fig.add_subplot(gs[0, 0])
+        ax2 = fig.add_subplot(gs[0, 1])
+        ax3 = fig.add_subplot(gs[0, 2])
         ax1.set_gid("qc:missing")
         ax2.set_gid("qc:problems")
         ax3.set_gid("qc:issues")
-        status = "PASSED" if report.passed else "FAILED"
-        fig.suptitle(
-            f"QC report: {report.well['name']} - {status} "
-            f"({len(report.errors)} error(s), {len(report.warnings)} warning(s))",
-            fontweight="bold",
-            color="#1B7F3B" if report.passed else "#B3261E",
-        )
-        y = np.arange(n)
+        _style_open_axes(ax1, dark=dark)
+        _style_open_axes(ax2, dark=dark)
+
+        y = np.arange(n, dtype=float)
+        warn_pct = float(report.settings["missing_warn_pct"])
+
+        # ---- Panel 1: Missing data (%) ----
         if n:
-            ax1.barh(y, curves["pct_missing"].fillna(0.0).to_numpy(), color="#56B4E9")
-            ax1.axvline(
-                report.settings["missing_warn_pct"],
-                color="#D55E00",
-                linestyle="--",
-                linewidth=1,
-                label="warning level",
+            pct_vals = curves["pct_missing"].fillna(0.0).to_numpy(dtype=float)
+            bar_colors = [
+                pal["missing_high"] if v >= warn_pct else pal["missing"]
+                for v in pct_vals
+            ]
+            ax1.barh(
+                y, pct_vals, height=0.62, color=bar_colors, edgecolor="none", zorder=3
             )
+            ax1.axvline(
+                warn_pct,
+                color=pal["missing_warn"],
+                linestyle="--",
+                linewidth=1.2,
+                label=f"warning ({warn_pct:g}%)",
+                zorder=4,
+            )
+            if show_values:
+                for yi, val in zip(y, pct_vals, strict=True):
+                    if val > 0:
+                        ax1.text(
+                            min(val + 1.8, 102.0),
+                            yi,
+                            f"{val:.1f}%",
+                            va="center",
+                            ha="left",
+                            fontsize=7.5,
+                            color=pal["missing_high"]
+                            if val >= warn_pct
+                            else pal["muted"],
+                            fontweight="bold" if val >= warn_pct else "normal",
+                        )
             ax1.set_yticks(y, labels=list(curves.index))
             ax1.invert_yaxis()
-            ax1.set_xlim(0, 100)
-            ax1.legend(loc="lower right", frameon=False)
-            problem_cols = ("n_inf", "n_null_value", "n_out_of_range", "n_outliers")
+            ax1.set_xlim(0, 114 if show_values else 100)
+            ax1.set_xticks([0, 25, 50, 75, 100])
+            ax1.legend(
+                loc="lower left",
+                bbox_to_anchor=(0.0, 1.015),
+                frameon=False,
+                fontsize=7.5,
+            )
+        else:
+            _no_data(ax1, "no curves")
+        ax1.set_title(
+            "Missing data", loc="left", fontsize=9.5, fontweight="bold", pad=38
+        )
+        ax1.set_xlabel("Missing samples [%]")
+        ax1.grid(True, axis="x", linestyle=":", alpha=0.45, zorder=0)
+
+        # ---- Panel 2: Problem samples (count) ----
+        if n:
             has_problems = bool(curves[list(problem_cols)].to_numpy().sum())
-            width = 0.2
-            for k, (col, label, colr) in enumerate(
-                (
-                    ("n_inf", "infinite", "#D55E00"),
-                    ("n_null_value", "null value kept", "#CC79A7"),
-                    ("n_out_of_range", "out of range", "#E69F00"),
-                    ("n_outliers", "outliers", "#009E73"),
-                )
-            ):
+            width = 0.17
+            series_meta = (
+                ("n_inf", "infinite", pal["n_inf"]),
+                ("n_null_value", "null value kept", pal["n_null_value"]),
+                ("n_out_of_range", "out of range", pal["n_out_of_range"]),
+                ("n_outliers", "outliers", pal["n_outliers"]),
+            )
+            max_cnt = 0.0
+            for k, (col, label, colr) in enumerate(series_meta):
+                vals = curves[col].fillna(0).to_numpy(dtype=float)
+                if vals.size:
+                    max_cnt = max(max_cnt, float(vals.max()))
+                offsets = y + (k - 1.5) * width
                 ax2.barh(
-                    y + (k - 1.5) * width,
-                    curves[col].to_numpy(),
-                    height=width,
+                    offsets,
+                    vals,
+                    height=width * 0.92,
                     color=colr,
+                    edgecolor="none",
                     label=label,
+                    zorder=3,
                 )
+                if show_values and has_problems:
+                    for yi, cnt in zip(offsets, vals, strict=True):
+                        if cnt > 0:
+                            x_txt = (
+                                cnt * 1.18
+                                if problem_scale == "symlog"
+                                else cnt + max_cnt * 0.02
+                            )
+                            ax2.text(
+                                x_txt,
+                                yi,
+                                f"{round(cnt)}",
+                                va="center",
+                                ha="left",
+                                fontsize=7.0,
+                                color=pal["muted"],
+                            )
             ax2.set_yticks(y, labels=list(curves.index))
             ax2.invert_yaxis()
             if has_problems:
-                ax2.set_xscale("symlog", linthresh=1)
-                ax2.set_xlim(left=0)
-                ax2.legend(loc="lower right", frameon=False)
+                if problem_scale == "symlog":
+                    ax2.set_xscale("symlog", linthresh=1)
+                    ax2.set_xlim(left=0, right=max(10.0, max_cnt * 3.0))
+                else:
+                    ax2.set_xlim(left=0, right=max(1.0, max_cnt * 1.22))
+                ax2.xaxis.set_major_formatter(
+                    ticker_mod.FuncFormatter(_format_count_tick)
+                )
+                ax2.legend(
+                    loc="lower left",
+                    bbox_to_anchor=(0.0, 1.01),
+                    ncol=2,
+                    frameon=False,
+                    fontsize=7.3,
+                    columnspacing=1.0,
+                    handlelength=1.2,
+                )
             else:
                 ax2.set_xlim(0, 1)
                 ax2.set_xticks([])
                 _no_data(ax2, "no problem samples found")
         else:
-            _no_data(ax1, "no curves")
             _no_data(ax2, "no curves")
-        ax1.set_xlabel("Missing samples [%]")
+        ax2.set_title(
+            "Problem samples", loc="left", fontsize=9.5, fontweight="bold", pad=38
+        )
         ax2.set_xlabel("Problem samples [count]")
-        ax1.grid(True, axis="x")
-        ax2.grid(True, axis="x")
+        ax2.grid(True, axis="x", linestyle=":", alpha=0.45, zorder=0)
 
+        # ---- Panel 3: Findings (exact inch-based card flow, zero overlap!) ----
         ax3.axis("off")
-        ax3.set_title("Findings", loc="left", fontsize=9)
-        colors = {"error": "#B3261E", "warning": "#B26A00", "info": "#4A4A4A"}
-        if report.issues:
-            lines = [
-                (
-                    f"[{i.severity}] {i.code}"
-                    + (f" ({i.curve})" if i.curve else "")
-                    + f": {i.message}",
-                    colors[i.severity],
+        actual_body_h = (gs_top - gs_bot) * fig_h
+        ax3.set_xlim(0.0, 1.0)
+        ax3.set_ylim(actual_body_h, 0.0)  # y=0 at top, in physical inches!
+        heading_sub = (
+            f"Findings ({len(shown_issues)} of {len(ordered_issues)})"
+            if n_overflow > 0
+            else f"Findings ({len(ordered_issues)})"
+        )
+        ax3.set_title(heading_sub, loc="left", fontsize=9.5, fontweight="bold", pad=38)
+
+        if wrapped_cards:
+            scale = min(1.0, (actual_body_h - 0.04) / max(issues_h_in, 1e-6))
+            eff_line_h = line_h_in * scale
+            eff_pad = card_pad_in * scale
+            eff_gap = card_gap_in * scale
+            font_sz = max(6.2, 7.6 * scale)
+            cursor = 0.02
+
+            for sev, lines in wrapped_cards:
+                card_h = len(lines) * eff_line_h + eff_pad
+                bg_c = pal.get(f"{sev}_bg", pal["info_bg"])
+                acc_c = pal.get(f"{sev}_accent", pal["info_accent"])
+                txt_c = pal.get(sev, pal["info"])
+
+                card = patches_mod.FancyBboxPatch(
+                    (0.01, cursor),
+                    0.98,
+                    card_h,
+                    boxstyle="round,pad=0.0,rounding_size=0.015",
+                    facecolor=bg_c,
+                    edgecolor=pal["card_edge"],
+                    linewidth=0.6,
+                    zorder=1,
                 )
-                for i in report.issues[:18]
-            ]
-            if len(report.issues) > 18:
-                lines.append((f"... and {len(report.issues) - 18} more", "#4A4A4A"))
-            for k, (text, col) in enumerate(lines):
+                ax3.add_patch(card)
+                # Left severity accent bar
+                accent = patches_mod.Rectangle(
+                    (0.01, cursor),
+                    0.012,
+                    card_h,
+                    facecolor=acc_c,
+                    edgecolor="none",
+                    zorder=2,
+                )
+                ax3.add_patch(accent)
                 ax3.text(
-                    0.0,
-                    1.0 - 0.052 * k,
-                    _wrap(text, 62),
-                    transform=ax3.transAxes,
+                    0.036,
+                    cursor + eff_pad * 0.5,
+                    "\n".join(lines),
                     va="top",
-                    fontsize=7.5,
-                    color=col,
+                    ha="left",
+                    fontsize=font_sz,
+                    linespacing=1.22,
+                    color=txt_c,
+                    zorder=3,
+                )
+                cursor += card_h + eff_gap
+
+            if n_overflow > 0:
+                more_msg = (
+                    f"... and {n_overflow} more finding(s) "
+                    "(increase max_issues to show)"
+                )
+                ax3.text(
+                    0.03,
+                    cursor + 0.02,
+                    more_msg,
+                    va="top",
+                    ha="left",
+                    fontsize=max(6.5, 7.5 * scale),
+                    fontstyle="italic",
+                    color=pal["muted"],
                 )
         else:
-            ax3.text(
-                0.0,
-                0.95,
-                "No findings.",
-                transform=ax3.transAxes,
-                va="top",
-                color="#1B7F3B",
+            ok_box = patches_mod.FancyBboxPatch(
+                (0.01, 0.04),
+                0.98,
+                0.48,
+                boxstyle="round,pad=0.0,rounding_size=0.02",
+                facecolor=pal["pass_bg"],
+                edgecolor=pal["pass"],
+                linewidth=0.8,
+                zorder=1,
             )
-        fig.tight_layout(rect=(0, 0, 1, 0.94))
-    return fig  # type: ignore[no-any-return]
+            ax3.add_patch(ok_box)
+            ax3.text(
+                0.04,
+                0.28,
+                "No findings — all QC checks passed.",
+                va="center",
+                ha="left",
+                fontsize=8.5,
+                fontweight="bold",
+                color=pal["pass"],
+                zorder=2,
+            )
+    return cast("Figure", fig)
 
 
-def _wrap(text: str, width: int) -> str:
-    import textwrap
+def import_optional(module: str, extra: str) -> Any:
+    """Lazy optional dependency import helper."""
+    from geomatrix.utils.optional import import_optional as _imp
 
-    return "\n".join(textwrap.wrap(text, width, subsequent_indent="    ")[:2])
+    return _imp(module, extra)
 
 
 # -------------------------------------------------------------- well comparison
