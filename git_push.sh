@@ -76,7 +76,7 @@ git commit -m "$COMMIT_MSG" || exit 1
 
 # Push to GitHub
 echo "[5/5] Uploading to GitHub..."
-git push -u "$REMOTE" "$BRANCH" || exit 1
+git push -u "$REMOTE" "$BRANCH" || exit 1   
 
 echo ""
 echo "=========================================="
