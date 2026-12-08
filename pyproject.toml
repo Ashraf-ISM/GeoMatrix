@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
-authors = [{ name = "GeoMatrix developers" }]
+authors = [{ name = "Md Ashraf Ali", email = "23mc0049@iitism.ac.in" }]
 keywords = [
     "geoscience",
     "geophysics",
@@ -20,7 +20,7 @@ keywords = [
     "scientific computing",
 ]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",

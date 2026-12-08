@@ -1,6 +1,11 @@
 """Preprocessing tools for well logs: missing data, outliers, smoothing, scaling."""
 
 from geomatrix.well.preprocessing.alignment import align_wells, common_depth_grid
+from geomatrix.well.preprocessing.depth_shift import (
+    DepthShiftResult,
+    estimate_depth_shift,
+    shift_curve,
+)
 from geomatrix.well.preprocessing.filtering import (
     gaussian_smooth,
     lowpass_filter,
@@ -32,12 +37,14 @@ from geomatrix.well.preprocessing.outliers import (
 )
 
 __all__ = [
+    "DepthShiftResult",
     "MissingDataReport",
     "Normalizer",
     "OutlierResult",
     "align_wells",
     "common_depth_grid",
     "detect_outliers",
+    "estimate_depth_shift",
     "fill_array",
     "fill_missing",
     "fillable_mask",
@@ -56,6 +63,7 @@ __all__ = [
     "range_outliers",
     "rolling_outliers",
     "savgol_smooth",
+    "shift_curve",
     "smooth_curves",
     "zscore_outliers",
 ]

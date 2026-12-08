@@ -33,6 +33,21 @@ DEFAULT_COLORS: tuple[str, ...] = (
     "#F0E442",
 )
 
+#: Default colours for discrete lithology / facies tracks.
+DEFAULT_FACIES_COLORS: tuple[str, ...] = (
+    "#7D8C75",  # shale / mudstone
+    "#F4D03F",  # sandstone
+    "#5DADE2",  # limestone
+    "#AF7AC5",  # dolomite
+    "#34495E",  # coal / tight
+    "#EB984E",  # siltstone
+    "#48C9B0",  # marl / chalk
+    "#EC7063",  # evaporite / anhydrite
+)
+
+#: Curve families whose ``scale="auto"`` defaults to logarithmic when strictly positive.
+RESISTIVITY_FAMILIES: frozenset[str] = frozenset({"RT", "RMED", "RXO"})
+
 
 @dataclass(frozen=True)
 class CurveStyle:
@@ -45,11 +60,18 @@ class CurveStyle:
 #: Conventional styling of common curve families (override with ``color=``).
 FAMILY_STYLES: dict[str, CurveStyle] = {
     "GR": CurveStyle("#2CA02C"),
+    "SP": CurveStyle("#0072B2"),
     "RHOB": CurveStyle("#D62728"),
+    "DRHO": CurveStyle("#7F7F7F", ":"),
     "NPHI": CurveStyle("#1F77B4", "--"),
     "DT": CurveStyle("#9467BD"),
+    "DTS": CurveStyle("#CC79A7", "--"),
     "CALI": CurveStyle("#000000"),
+    "BS": CurveStyle("#666666", "--"),
     "RT": CurveStyle("#000000"),
+    "RMED": CurveStyle("#E69F00", "--"),
+    "RXO": CurveStyle("#D55E00", ":"),
+    "PEF": CurveStyle("#8C564B"),
 }
 
 #: Matplotlib rc settings applied (temporarily) to every GeoMatrix figure.
@@ -71,8 +93,58 @@ PUBLICATION_RC: dict[str, Any] = {
     "ps.fonttype": 42,
 }
 
+#: Named visual themes for GeoMatrix figures.
+THEMES: dict[str, dict[str, Any]] = {
+    "publication": dict(PUBLICATION_RC),
+    "presentation": {
+        **PUBLICATION_RC,
+        "font.size": 11,
+        "axes.labelsize": 11,
+        "axes.titlesize": 12,
+        "xtick.labelsize": 9.5,
+        "ytick.labelsize": 9.5,
+        "legend.fontsize": 9.5,
+        "axes.linewidth": 1.0,
+    },
+    "dark": {
+        **PUBLICATION_RC,
+        "figure.facecolor": "#11161D",
+        "axes.facecolor": "#161C26",
+        "savefig.facecolor": "#11161D",
+        "text.color": "#E8EEF5",
+        "axes.labelcolor": "#E8EEF5",
+        "axes.edgecolor": "#4B586B",
+        "xtick.color": "#C9D4E2",
+        "ytick.color": "#C9D4E2",
+        "grid.color": "#2E3A4D",
+        "grid.alpha": 0.55,
+    },
+    "high_contrast": {
+        **PUBLICATION_RC,
+        "axes.linewidth": 1.2,
+        "grid.color": "#4A4A4A",
+        "grid.alpha": 0.45,
+        "font.weight": "bold",
+    },
+}
+
 HEADER_BASE_IN = 0.55  # inches reserved above the tracks for the first header
 HEADER_STEP_IN = 0.46  # extra inches per additional curve stacked in a track
+
+
+def resolve_theme(theme: str | None) -> dict[str, Any]:
+    """Return the rc dictionary for *theme* (default ``"publication"``).
+
+    Raises
+    ------
+    ValueError
+        If *theme* is not in :data:`THEMES`.
+    """
+    key = "publication" if theme is None else theme
+    if key not in THEMES:
+        msg = f"Unknown theme {key!r}. Choose from {sorted(THEMES)}."
+        raise ValueError(msg)
+    return dict(THEMES[key])
 
 
 def pyplot() -> ModuleType:
@@ -80,10 +152,12 @@ def pyplot() -> ModuleType:
     return import_optional("matplotlib.pyplot", "visualization")
 
 
-def rc_context(rc: Mapping[str, Any] | None = None) -> Any:
-    """Return a ``matplotlib.rc_context`` with the publication style (+ overrides)."""
+def rc_context(
+    rc: Mapping[str, Any] | None = None, *, theme: str = "publication"
+) -> Any:
+    """Return a ``matplotlib.rc_context`` with *theme* plus any *rc* overrides."""
     mpl = import_optional("matplotlib", "visualization")
-    settings = dict(PUBLICATION_RC)
+    settings = resolve_theme(theme)
     if rc:
         settings.update(rc)
     return mpl.rc_context(settings)
@@ -177,8 +251,9 @@ def plot_slice(
 def resolve_scale(scale: str, curve: str, values: NDArray[np.float64]) -> str:
     """Resolve ``"auto"`` to ``"log"`` or ``"linear"``.
 
-    ``"auto"`` chooses a logarithmic axis for resistivity curves (family ``RT``)
-    whose finite values are all strictly positive, and a linear axis otherwise.
+    ``"auto"`` chooses a logarithmic axis for resistivity curves (families
+    ``RT``, ``RMED``, ``RXO``) whose finite values are all strictly positive,
+    and a linear axis otherwise.
 
     Raises
     ------
@@ -191,7 +266,9 @@ def resolve_scale(scale: str, curve: str, values: NDArray[np.float64]) -> str:
     if scale != "auto":
         return scale
     finite = values[np.isfinite(values)]
-    if curve_family(curve) == "RT" and finite.size and bool((finite > 0).all()):
+    if curve_family(curve) in RESISTIVITY_FAMILIES and finite.size and bool(
+        (finite > 0).all()
+    ):
         return "log"
     return "linear"
 
@@ -222,6 +299,53 @@ def auto_limits(values: NDArray[np.float64], scale: str) -> Limits:
     return lo - pad, hi + pad
 
 
+def normalize_to_axis(
+    values: NDArray[np.float64], limits: Limits, scale: str
+) -> NDArray[np.float64]:
+    """Map *values* to visual track fraction ``u`` (0 = left edge, 1 = right edge).
+
+    Works identically for forward limits (``lo < hi``), reversed limits
+    (``lo > hi``, e.g. neutron porosity ``(0.45, -0.15)``), and logarithmic axes.
+    Non-finite values (or non-positive values on a log axis) map to ``NaN``.
+    """
+    lo, hi = float(limits[0]), float(limits[1])
+    arr = np.asarray(values, dtype=np.float64)
+    if scale == "log":
+        if lo <= 0 or hi <= 0:
+            msg = f"Log-scale limits must be positive, got {limits}."
+            raise ValueError(msg)
+        log_lo, log_hi = np.log10(lo), np.log10(hi)
+        out = np.full(arr.shape, np.nan, dtype=np.float64)
+        pos = np.isfinite(arr) & (arr > 0)
+        out[pos] = (np.log10(arr[pos]) - log_lo) / (log_hi - log_lo)
+        return out
+    out = np.full(arr.shape, np.nan, dtype=np.float64)
+    ok = np.isfinite(arr)
+    out[ok] = (arr[ok] - lo) / (hi - lo)
+    return out
+
+
+def denormalize_from_axis(
+    u: NDArray[np.float64], limits: Limits, scale: str
+) -> NDArray[np.float64]:
+    """Inverse of :func:`normalize_to_axis`: map track fraction ``u`` to data values."""
+    lo, hi = float(limits[0]), float(limits[1])
+    frac = np.asarray(u, dtype=np.float64)
+    if scale == "log":
+        if lo <= 0 or hi <= 0:
+            msg = f"Log-scale limits must be positive, got {limits}."
+            raise ValueError(msg)
+        log_lo, log_hi = np.log10(lo), np.log10(hi)
+        out = np.full(frac.shape, np.nan, dtype=np.float64)
+        ok = np.isfinite(frac)
+        out[ok] = np.power(10.0, log_lo + frac[ok] * (log_hi - log_lo))
+        return out
+    out = np.full(frac.shape, np.nan, dtype=np.float64)
+    ok = np.isfinite(frac)
+    out[ok] = lo + frac[ok] * (hi - lo)
+    return out
+
+
 def per_curve(
     param: Any, curves: Sequence[str], what: str, *, is_pair: bool = False
 ) -> dict[str, Any]:
@@ -231,7 +355,8 @@ def per_curve(
     * a mapping -> looked up by curve (missing curves map to ``None``; unknown keys
       are an error);
     * for ``is_pair=True`` a 2-sequence of numbers applies to every curve;
-    * otherwise a string applies to every curve and a sequence assigns by position.
+    * otherwise a string or non-sequence scalar applies to every curve and a
+      sequence assigns by position.
     """
     out: dict[str, Any] = dict.fromkeys(curves)
     if param is None:
@@ -248,7 +373,7 @@ def per_curve(
             msg = f"{what} must be a (low, high) pair or a mapping curve -> pair."
             raise ValueError(msg)
         return {c: (float(param[0]), float(param[1])) for c in curves}
-    if isinstance(param, str):
+    if isinstance(param, str) or not isinstance(param, Sequence):
         return dict.fromkeys(curves, param)
     items = list(param)
     if len(items) != len(curves):
@@ -321,4 +446,45 @@ def missing_runs(
             else depth_sorted[last]
         )
         spans.append((float(lo), float(hi)))
+    return spans
+
+
+def discrete_runs(
+    depth_sorted: NDArray[np.float64], values_sorted: NDArray[np.float64]
+) -> list[tuple[float, float, int]]:
+    """Return ``(start_depth, end_depth, code)`` spans of constant finite integer codes.
+
+    Boundary depths lie halfway between neighbouring samples, matching
+    :func:`missing_runs`. Non-finite samples break runs cleanly.
+    """
+    n = depth_sorted.size
+    if n == 0:
+        return []
+    finite = np.isfinite(values_sorted)
+    if not finite.any():
+        return []
+    codes = np.where(finite, np.rint(values_sorted), np.nan)
+    spans: list[tuple[float, float, int]] = []
+    i = 0
+    while i < n:
+        if not finite[i]:
+            i += 1
+            continue
+        code = int(codes[i])
+        j = i + 1
+        while j < n and finite[j] and int(codes[j]) == code:
+            j += 1
+        last = j - 1
+        lo = (
+            (depth_sorted[i - 1] + depth_sorted[i]) / 2
+            if i > 0
+            else depth_sorted[i]
+        )
+        hi = (
+            (depth_sorted[last] + depth_sorted[last + 1]) / 2
+            if last < n - 1
+            else depth_sorted[last]
+        )
+        spans.append((float(lo), float(hi), code))
+        i = j
     return spans

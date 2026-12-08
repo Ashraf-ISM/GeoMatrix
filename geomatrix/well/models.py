@@ -42,6 +42,7 @@ from geomatrix.well.depth import (
     InterpolationMethod,
     SamplingInfo,
 )
+from geomatrix.well.tops import FormationTop, derive_zone_intervals, zonal_statistics
 from geomatrix.well.units import (
     convert_depth,
     normalize_depth_unit,
@@ -49,9 +50,14 @@ from geomatrix.well.units import (
 )
 
 if TYPE_CHECKING:
+    from matplotlib.axes import Axes
+    from matplotlib.figure import Figure
+
+    from geomatrix.well.preprocessing.depth_shift import DepthShiftResult
     from geomatrix.well.preprocessing.missing import FillMethod, MissingDataReport
     from geomatrix.well.preprocessing.outliers import OutlierResult
     from geomatrix.well.qc.report import WellQCReport
+    from geomatrix.well.visualization.logplot import WellLogPlot
 
 #: LAS mnemonics that are derived from the data and cannot be edited directly.
 DERIVED_METADATA_KEYS = frozenset({"VERS", "STRT", "STOP", "STEP", "NULL"})
@@ -290,6 +296,7 @@ class Well:
         null_value: float = -999.25,
         source: str | None = None,
         history: Iterable[ProcessingStep] = (),
+        tops: Iterable[FormationTop] = (),
     ) -> None:
         self._name = str(name).strip() or "UNNAMED"
         d = as_float_array(depth, "depth")
@@ -340,6 +347,14 @@ class Well:
         self._null_value = float(null_value)
         self._source = source
         self._history: tuple[ProcessingStep, ...] = tuple(history)
+        raw_tops = list(tops)
+        for t in raw_tops:
+            if not isinstance(t, FormationTop):
+                msg = f"tops must hold FormationTop objects, got {type(t).__name__}."
+                raise WellDataError(msg)
+        self._tops: tuple[FormationTop, ...] = tuple(
+            sorted(raw_tops, key=lambda t: (t.depth, t.name))
+        )
 
     # ------------------------------------------------------------------ basic
     def _kwargs(self) -> dict[str, Any]:
@@ -357,6 +372,7 @@ class Well:
             "null_value": self._null_value,
             "source": self._source,
             "history": self._history,
+            "tops": self._tops,
         }
 
     def _evolve(self, **changes: Any) -> Well:
@@ -396,6 +412,30 @@ class Well:
         files.
         """
         return self._history
+
+    @property
+    def tops(self) -> tuple[FormationTop, ...]:
+        """Formation tops / markers attached to this well, sorted by depth."""
+        return self._tops
+
+    def with_tops(self, tops: Iterable[FormationTop]) -> Well:
+        """Return a new well with its formation tops replaced by *tops*."""
+        return self._evolve(tops=tops)
+
+    def add_top(
+        self,
+        name: str,
+        depth: float,
+        *,
+        base: float | None = None,
+        description: str = "",
+        color: str | None = None,
+    ) -> Well:
+        """Return a new well with one additional :class:`FormationTop`."""
+        top = FormationTop(
+            name=name, depth=depth, base=base, description=description, color=color
+        )
+        return self._evolve(tops=(*self._tops, top))
 
     @property
     def name(self) -> str:
@@ -1061,6 +1101,9 @@ class Well:
     def slice_depth(self, top: float | None = None, base: float | None = None) -> Well:
         """Return the samples with ``top <= depth <= base`` (order preserved).
 
+        Formation tops attached to the well are retained when they fall inside
+        (or overlap) the sliced window; interval tops are clipped to the window.
+
         Parameters
         ----------
         top, base : float, optional
@@ -1072,18 +1115,139 @@ class Well:
             mask &= self._depth >= top
         if base is not None:
             mask &= self._depth <= base
+        kept_tops: list[FormationTop] = []
+        for t in self._tops:
+            if t.base is None:
+                if (top is None or t.depth >= top) and (
+                    base is None or t.depth <= base
+                ):
+                    kept_tops.append(t)
+            else:
+                lo = t.depth if top is None else max(t.depth, float(top))
+                hi = t.base if base is None else min(t.base, float(base))
+                if hi > lo:
+                    kept_tops.append(replace(t, depth=lo, base=hi))
         return self._evolve_logged(
             "slice_depth",
             {"top": top, "base": base},
             notes=f"{self.n_samples} -> {int(mask.sum())} samples",
             depth=self._depth[mask],
             curves={n: a[mask] for n, a in self._curves.items()},
+            tops=kept_tops,
         )
 
-    def to_depth_unit(self, unit: str) -> Well:
-        """Return a new well with the depth axis converted to *unit*.
+    def slice_zone(self, name: str) -> Well:
+        """Slice the well to the depth interval of formation *name*.
 
-        Only the depth axis is converted (``m`` <-> ``ft``); curve values and
+        Uses :func:`~geomatrix.well.tops.derive_zone_intervals` on :attr:`tops`.
+
+        Raises
+        ------
+        KeyError
+            If *name* is not among the well's derived formation intervals.
+        """
+        well_base = self.base if self.n_samples else None
+        intervals = derive_zone_intervals(self._tops, well_base=well_base)
+        for z in intervals:
+            if z.name == name:
+                return self.slice_depth(z.top, z.base)
+        available = [z.name for z in intervals]
+        msg = f"Formation zone {name!r} not found. Available zones: {available}."
+        raise KeyError(msg)
+
+    def zonal_statistics(
+        self,
+        curves: str | Iterable[str] | None = None,
+        *,
+        tops: Sequence[FormationTop] | None = None,
+        inclusive_base: bool = False,
+    ) -> pd.DataFrame:
+        """Compute per-formation summary statistics (see :func:`zonal_statistics`)."""
+        return zonal_statistics(
+            self, tops=tops, curves=curves, inclusive_base=inclusive_base
+        )
+
+    def describe(
+        self,
+        curves: str | Iterable[str] | None = None,
+        *,
+        depth_range: tuple[float, float] | None = None,
+    ) -> pd.DataFrame:
+        """Return rich per-curve descriptive statistics (percentiles + missingness).
+
+        Parameters
+        ----------
+        curves : str or iterable of str, optional
+            Curves to describe (default: all).
+        depth_range : tuple of float, optional
+            Optional ``(top, base)`` window.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Indexed by ``curve`` with columns ``unit``, ``count``, ``n_missing``,
+            ``pct_missing``, ``mean``, ``std``, ``min``, ``p10``, ``p25``,
+            ``median``, ``p75``, ``p90``, ``max``.
+        """
+        from geomatrix.well.preprocessing._common import resolve_curves
+
+        names = resolve_curves(self, curves)
+        work = self.slice_depth(*depth_range) if depth_range is not None else self
+        rows: list[dict[str, Any]] = []
+        n_total = work.n_samples
+        for name in names:
+            arr = work._curves[name]
+            valid = arr[np.isfinite(arr)]
+            n_valid = int(valid.size)
+            n_miss = n_total - n_valid
+            pct_miss = (100.0 * n_miss / n_total) if n_total else float("nan")
+            if n_valid:
+                p10, p25, p50, p75, p90 = np.percentile(
+                    valid, [10.0, 25.0, 50.0, 75.0, 90.0]
+                )
+                mean_v = float(np.mean(valid))
+                std_v = float(np.std(valid, ddof=1)) if n_valid >= 2 else float("nan")
+                min_v = float(np.min(valid))
+                max_v = float(np.max(valid))
+                q10, q25, q50, q75, q90 = (
+                    float(p10),
+                    float(p25),
+                    float(p50),
+                    float(p75),
+                    float(p90),
+                )
+            else:
+                mean_v = std_v = min_v = max_v = float("nan")
+                q10 = q25 = q50 = q75 = q90 = float("nan")
+            rows.append(
+                {
+                    "curve": name,
+                    "unit": work._info[name].unit,
+                    "count": n_valid,
+                    "n_missing": n_miss,
+                    "pct_missing": pct_miss,
+                    "mean": mean_v,
+                    "std": std_v,
+                    "min": min_v,
+                    "p10": q10,
+                    "p25": q25,
+                    "median": q50,
+                    "p75": q75,
+                    "p90": q90,
+                    "max": max_v,
+                }
+            )
+        columns = [
+            "curve", "unit", "count", "n_missing", "pct_missing",
+            "mean", "std", "min", "p10", "p25", "median", "p75", "p90", "max",
+        ]  # fmt: skip
+        table: pd.DataFrame = pd.DataFrame(rows, columns=columns).set_index("curve")
+        return table
+
+    def to_depth_unit(self, unit: str) -> Well:
+        """Return a new well with the depth axis (and any tops) converted to *unit*.
+
+        Only depth coordinates are converted (``m`` <-> ``ft``); curve values and
         curve units are untouched.
 
         Raises
@@ -1101,11 +1265,22 @@ class Well:
             raise ValueError(msg)
         if current == target:
             return self.copy()
+        converted_tops = tuple(
+            replace(
+                t,
+                depth=float(convert_depth(np.array([t.depth]), current, target)[0]),
+                base=None
+                if t.base is None
+                else float(convert_depth(np.array([t.base]), current, target)[0]),
+            )
+            for t in self._tops
+        )
         return self._evolve_logged(
             "to_depth_unit",
             {"from": current, "to": target},
             depth=convert_depth(self._depth, current, target),
             depth_unit=target,
+            tops=converted_tops,
         )
 
     def resample(
@@ -1338,6 +1513,188 @@ class Well:
 
         return qc_report(self, **options)
 
+    def clip_curve(
+        self,
+        curves: str | Iterable[str] | None = None,
+        *,
+        lower: float | None = None,
+        upper: float | None = None,
+        suffix: str | None = None,
+    ) -> Well:
+        """Clip finite values of selected curve(s) to ``[lower, upper]``.
+
+        Missing samples (``NaN``/``inf``) are preserved untouched.
+
+        Parameters
+        ----------
+        curves : str or iterable of str, optional
+            Curves to clip (default: all).
+        lower, upper : float, optional
+            At least one finite bound must be specified.
+        suffix : str, optional
+            If given, write clipped values into ``f"{name}{suffix}"`` and keep
+            the original curves intact.
+
+        Raises
+        ------
+        ValueError
+            If both bounds are ``None``, non-finite, or ``lower > upper``.
+        """
+        from geomatrix.well.preprocessing._common import resolve_curves
+
+        if lower is None and upper is None:
+            msg = "Specify at least one of 'lower' or 'upper'."
+            raise ValueError(msg)
+        if lower is not None and not np.isfinite(lower):
+            msg = f"lower must be finite, got {lower!r}."
+            raise ValueError(msg)
+        if upper is not None and not np.isfinite(upper):
+            msg = f"upper must be finite, got {upper!r}."
+            raise ValueError(msg)
+        if lower is not None and upper is not None and lower > upper:
+            msg = f"lower ({lower}) must not exceed upper ({upper})."
+            raise ValueError(msg)
+
+        names = resolve_curves(self, curves)
+        out_curves = {n: a.copy() for n, a in self._curves.items()}
+        out_info = dict(self._info)
+        affected: list[str] = []
+        n_clipped = 0
+        for name in names:
+            arr = self._curves[name]
+            finite = np.isfinite(arr)
+            clipped = arr.copy()
+            if finite.any():
+                new_vals = np.clip(arr[finite], lower, upper)
+                n_clipped += int(np.sum(new_vals != arr[finite]))
+                clipped[finite] = new_vals
+            target = f"{name}{suffix}" if suffix else name
+            out_curves[target] = clipped
+            if suffix:
+                out_info[target] = replace(self._info[name], mnemonic=target)
+            affected.append(target)
+        return self._evolve_logged(
+            "clip_curve",
+            {
+                "curves": list(names),
+                "lower": lower,
+                "upper": upper,
+                "suffix": suffix,
+            },
+            affected=affected,
+            notes=f"clipped {n_clipped} sample(s)",
+            curves=out_curves,
+            curve_info=out_info,
+        )
+
+    def estimate_depth_shift(
+        self,
+        reference: str,
+        target: str,
+        *,
+        max_shift: float,
+        min_overlap: int = 10,
+        depth_range: tuple[float, float] | None = None,
+    ) -> DepthShiftResult:
+        """Estimate the bulk depth shift aligning *target* onto *reference*.
+
+        See :func:`geomatrix.well.preprocessing.estimate_depth_shift`.
+        """
+        from geomatrix.well.preprocessing.depth_shift import estimate_depth_shift
+
+        return estimate_depth_shift(
+            self,
+            reference,
+            target,
+            max_shift=max_shift,
+            min_overlap=min_overlap,
+            depth_range=depth_range,
+        )
+
+    def shift_curve(
+        self,
+        curves: str | Iterable[str],
+        shift: float,
+        *,
+        method: InterpolationMethod = "linear",
+        max_gap: float | None = None,
+        suffix: str | None = None,
+    ) -> Well:
+        """Shift one or more curves along depth (positive = downward).
+
+        See :func:`geomatrix.well.preprocessing.shift_curve`.
+        """
+        from geomatrix.well.preprocessing.depth_shift import shift_curve
+
+        return shift_curve(
+            self,
+            curves,
+            shift,
+            method=method,
+            max_gap=max_gap,
+            suffix=suffix,
+        )
+
+    # ---------------------------------------------- lazy visualisation shortcuts
+    def log_plot(
+        self,
+        *,
+        depth_range: tuple[float, float] | None = None,
+        title: str | None = None,
+        **kwargs: Any,
+    ) -> WellLogPlot:
+        """Create an empty :class:`~geomatrix.well.visualization.WellLogPlot`."""
+        from geomatrix.well.visualization.logplot import WellLogPlot
+
+        return WellLogPlot(self, depth_range=depth_range, title=title, **kwargs)
+
+    def quick_plot(
+        self,
+        *,
+        template: str | None = None,
+        depth_range: tuple[float, float] | None = None,
+        **kwargs: Any,
+    ) -> WellLogPlot:
+        """Create a ready-to-draw :class:`~geomatrix.well.visualization.WellLogPlot`.
+
+        When *template* is ``None``, uses :meth:`WellLogPlot.quick`; otherwise
+        uses :meth:`WellLogPlot.template` (e.g. ``"triple_combo"``,
+        ``"quad_combo"``, ``"qc"``).
+        """
+        from geomatrix.well.visualization.logplot import WellLogPlot
+
+        if template is None:
+            return WellLogPlot.quick(self, depth_range=depth_range, **kwargs)
+        return WellLogPlot.template(self, template, depth_range=depth_range, **kwargs)
+
+    def plot_curve(self, curve: str, **kwargs: Any) -> Axes:
+        """Plot a single curve against depth (lazy wrapper around :func:`plot_curve`)."""
+        from geomatrix.well.visualization.plots import plot_curve
+
+        return plot_curve(self, curve, **kwargs)
+
+    def plot_crossplot(self, x: str, y: str, **kwargs: Any) -> Axes:
+        """Plot a crossplot of *x* versus *y* (lazy wrapper around :func:`plot_crossplot`)."""
+        from geomatrix.well.visualization.plots import plot_crossplot
+
+        return plot_crossplot(self, x, y, **kwargs)
+
+    def plot_histogram(
+        self, curves: str | Iterable[str] | None = None, **kwargs: Any
+    ) -> Figure:
+        """Plot curve histograms (lazy wrapper around :func:`plot_histogram`)."""
+        from geomatrix.well.visualization.plots import plot_histogram
+
+        return plot_histogram(self, curves, **kwargs)
+
+    def plot_missing_data(
+        self, curves: str | Iterable[str] | None = None, **kwargs: Any
+    ) -> Axes:
+        """Plot the missing-data map (lazy wrapper around :func:`plot_missing_data`)."""
+        from geomatrix.well.visualization.plots import plot_missing_data
+
+        return plot_missing_data(self, curves, **kwargs)
+
     # ---------------------------------------------------------------- comparison
     def equals(
         self,
@@ -1356,7 +1713,7 @@ class Well:
         rtol, atol : float, optional
             Tolerances for depth and curve values (see :func:`numpy.allclose`).
         check_metadata : bool, optional
-            Also compare name, units, descriptions, header and parameters.
+            Also compare name, units, descriptions, header, parameters and tops.
         """
         if not isinstance(other, Well):
             return False
@@ -1377,5 +1734,6 @@ class Well:
                 and self._info == other._info
                 and self._header == other._header
                 and self._parameters == other._parameters
+                and self._tops == other._tops
             )
         return True

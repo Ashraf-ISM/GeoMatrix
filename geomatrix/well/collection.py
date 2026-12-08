@@ -537,3 +537,22 @@ class WellCollection:
             rows, columns=["curve", "well", "unit", "canonical_unit"]
         )
         return table
+
+    # ---------------------------------------------- lazy visualisation shortcuts
+    def plot_comparison(self, curve: str, **kwargs: Any) -> Any:
+        """Compare one curve across wells (lazy wrapper around :func:`plot_well_comparison`)."""
+        from geomatrix.well.visualization.plots import plot_well_comparison
+
+        return plot_well_comparison(self, curve, **kwargs)
+
+    def plot_section(self, curves: str | Sequence[str], **kwargs: Any) -> Any:
+        """Plot a multi-well correlation section (lazy wrapper around :func:`plot_multiwell_section`)."""
+        from geomatrix.well.visualization.advanced import plot_multiwell_section
+
+        return plot_multiwell_section(self, curves, **kwargs)
+
+    def plot_curve_availability(self, **kwargs: Any) -> Any:
+        """Plot the multi-well curve availability matrix (lazy wrapper)."""
+        from geomatrix.well.visualization.advanced import plot_curve_availability
+
+        return plot_curve_availability(self, **kwargs)

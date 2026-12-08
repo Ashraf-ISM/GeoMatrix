@@ -11,15 +11,27 @@ from geomatrix.well.models import (
     WellSummary,
 )
 from geomatrix.well.preprocessing import (
+    DepthShiftResult,
     MissingDataReport,
     Normalizer,
     OutlierResult,
 )
 from geomatrix.well.qc import QCIssue, WellQCReport
+from geomatrix.well.tops import (
+    FormationTop,
+    ZoneInterval,
+    derive_zone_intervals,
+    read_tops_csv,
+    tops_from_dataframe,
+    tops_to_dataframe,
+    zonal_statistics,
+)
 
 __all__ = [
     "CurveComparison",
     "CurveInfo",
+    "DepthShiftResult",
+    "FormationTop",
     "HeaderItem",
     "MissingDataReport",
     "Normalizer",
@@ -31,4 +43,10 @@ __all__ = [
     "WellCollection",
     "WellQCReport",
     "WellSummary",
+    "ZoneInterval",
+    "derive_zone_intervals",
+    "read_tops_csv",
+    "tops_from_dataframe",
+    "tops_to_dataframe",
+    "zonal_statistics",
 ]

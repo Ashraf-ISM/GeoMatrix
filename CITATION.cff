@@ -14,6 +14,7 @@ keywords:
   - well logs
   - seismic
 authors:
-  - name: "GeoMatrix developers"
-# TODO(maintainer): replace the author entry with named authors (and ORCIDs)
-# and add a release date and DOI once the first release is archived (e.g. Zenodo).
+  - family-names: "Ali"
+    given-names: "Md Ashraf"
+    email: "23mc0049@iitism.ac.in"
+# TODO(maintainer): add ORCID(s) and DOI once archived (e.g. Zenodo).

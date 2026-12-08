@@ -42,18 +42,31 @@ COMMON_PHYSICAL_RANGES: dict[str, PhysicalRange] = {
     "RHOB": PhysicalRange(1.0, 3.5, "G/CC", "Bulk density"),
     "NPHI": PhysicalRange(-0.15, 1.0, "V/V", "Neutron porosity"),
     "DT": PhysicalRange(30.0, 250.0, "US/F", "Compressional slowness"),
+    "DTS": PhysicalRange(50.0, 600.0, "US/F", "Shear slowness"),
     "CALI": PhysicalRange(0.0, 40.0, "IN", "Caliper"),
+    "BS": PhysicalRange(0.0, 40.0, "IN", "Bit size"),
     "RT": PhysicalRange(0.0, None, "OHMM", "Deep resistivity"),
+    "RMED": PhysicalRange(0.0, None, "OHMM", "Medium resistivity"),
+    "RXO": PhysicalRange(0.0, None, "OHMM", "Shallow/flushed resistivity"),
+    "PEF": PhysicalRange(0.0, 15.0, "B/E", "Photoelectric factor"),
+    "DRHO": PhysicalRange(-1.0, 1.0, "G/CC", "Density correction"),
 }
 
 #: Common mnemonics mapped to a curve family of :data:`COMMON_PHYSICAL_RANGES`.
 MNEMONIC_FAMILIES: dict[str, str] = {
-    "GR": "GR", "GRC": "GR", "GRD": "GR", "GR_EDTC": "GR",
+    "GR": "GR", "GRC": "GR", "GRD": "GR", "GR_EDTC": "GR", "SGR": "GR", "CGR": "GR",
+    "SP": "SP",
     "RHOB": "RHOB", "RHOZ": "RHOB", "DEN": "RHOB",
-    "NPHI": "NPHI", "TNPH": "NPHI",
+    "DRHO": "DRHO", "HDRA": "DRHO", "DCOR": "DRHO",
+    "NPHI": "NPHI", "TNPH": "NPHI", "CNC": "NPHI",
     "DT": "DT", "DTC": "DT", "DTCO": "DT",
-    "CALI": "CALI", "CAL": "CALI", "CALX": "CALI",
-    "RT": "RT", "RD": "RT", "ILD": "RT", "LLD": "RT", "RDEP": "RT",
+    "DTS": "DTS", "DTSM": "DTS",
+    "CALI": "CALI", "CAL": "CALI", "CALX": "CALI", "HCAL": "CALI",
+    "BS": "BS", "BIT": "BS", "BITSIZE": "BS",
+    "RT": "RT", "RD": "RT", "ILD": "RT", "LLD": "RT", "RDEP": "RT", "AT90": "RT", "RT90": "RT", "M2R9": "RT",
+    "RMED": "RMED", "ILM": "RMED", "LLM": "RMED", "RM": "RMED", "AT30": "RMED", "M2R3": "RMED",
+    "RXO": "RXO", "MSFL": "RXO", "SFLU": "RXO", "RS": "RXO", "LLS": "RXO", "AT10": "RXO", "M2R1": "RXO",
+    "PEF": "PEF", "PEFZ": "PEF", "PE": "PEF",
 }  # fmt: skip
 
 # Alias spelling (upper case, no spaces) -> canonical unit.
@@ -65,6 +78,8 @@ _UNIT_ALIASES: dict[str, str] = {
     "IN": "IN", "INCH": "IN", "INCHES": "IN", "IN.": "IN",
     "OHMM": "OHMM", "OHM-M": "OHMM", "OHM.M": "OHMM", "OHM-METER": "OHMM",
     "OHMS": "OHMM", "OHM.METRE": "OHMM",
+    "B/E": "B/E", "B/ELEC": "B/E", "BARNS/E": "B/E",
+    "MV": "MV",
 }  # fmt: skip
 
 
