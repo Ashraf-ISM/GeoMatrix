@@ -978,7 +978,7 @@ def plot_multiwell_section(
                                 va="bottom",
                                 fontsize=7,
                                 color=tcol,
-                                fontweight="semibold",
+                                fontweight="bold",
                             )
                 if shade_zones and len(shared_names) >= 2:
                     for idx_t in range(len(shared_names) - 1):

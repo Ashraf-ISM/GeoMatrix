@@ -1697,7 +1697,7 @@ class WellLogPlot:
                     transform=right_ax.get_yaxis_transform(),
                     color=col,
                     fontsize=overlay.fontsize,
-                    fontweight="semibold",
+                    fontweight="bold",
                     va="center",
                     ha="left",
                     clip_on=False,
