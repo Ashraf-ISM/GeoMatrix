@@ -243,6 +243,8 @@ def plot_histogram(
     xscale: str = "auto",
     ncols: int = 3,
     color: str | None = None,
+    show_stats: bool = False,
+    kde: bool = False,
     figsize: tuple[float, float] | None = None,
 ) -> Figure:
     """Plot one histogram per curve, using only valid samples.
@@ -267,6 +269,12 @@ def plot_histogram(
         Number of subplot columns.
     color : str, optional
         Bar colour (default: conventional curve colour).
+    show_stats : bool, optional
+        Overlay mean (solid) and median (dashed) vertical lines plus P10/P50/P90
+        summary annotation.
+    kde : bool, optional
+        Overlay a Gaussian kernel density estimate (computed in log10 space on
+        logarithmic axes, scaled to match counts when ``density=False``).
     figsize : tuple of float, optional
         Figure size in inches.
 
@@ -312,7 +320,7 @@ def plot_histogram(
                     c.format_log_axis(ax.xaxis)
                 else:
                     edges = np.histogram_bin_edges(v, bins=bins)
-                ax.hist(
+                counts, _, _ = ax.hist(
                     v,
                     bins=edges,
                     density=density,
@@ -321,7 +329,53 @@ def plot_histogram(
                     edgecolor="white",
                     linewidth=0.4,
                 )
-                ax.set_title(f"n = {v.size}", fontsize=8, loc="right", color="0.35")
+                if kde and v.size >= 3 and float(np.ptp(v)) > 0:
+                    from scipy.stats import gaussian_kde
+
+                    if scale == "log":
+                        lv = np.log10(v)
+                        if float(np.ptp(lv)) > 0:
+                            est = gaussian_kde(lv)
+                            lgrid = np.linspace(float(lv.min()), float(lv.max()), 150)
+                            xgrid = 10.0**lgrid
+                            y_kde = est(lgrid)
+                            if density:
+                                y_kde = y_kde / (xgrid * np.log(10.0))
+                            else:
+                                dlog = float(np.median(np.diff(np.log10(edges))))
+                                y_kde = y_kde * v.size * dlog
+                            ax.plot(xgrid, y_kde, color="#1B2631", linewidth=1.2)
+                    else:
+                        est = gaussian_kde(v)
+                        xgrid = np.linspace(float(v.min()), float(v.max()), 150)
+                        y_kde = est(xgrid)
+                        if not density:
+                            bw = float(np.median(np.diff(edges)))
+                            y_kde = y_kde * v.size * bw
+                        ax.plot(xgrid, y_kde, color="#1B2631", linewidth=1.2)
+                if show_stats:
+                    mean_v = float(np.mean(v))
+                    p10, med_v, p90 = (
+                        float(q) for q in np.percentile(v, [10.0, 50.0, 90.0])
+                    )
+                    ax.axvline(mean_v, color="#B3261E", linewidth=1.1, label="mean")
+                    ax.axvline(
+                        med_v,
+                        color="#1B2631",
+                        linestyle="--",
+                        linewidth=1.1,
+                        label="median",
+                    )
+                    ax.set_title(
+                        f"n={v.size} | P10={p10:.3g}, P50={med_v:.3g}, P90={p90:.3g}",
+                        fontsize=7.5,
+                        loc="right",
+                        color="0.30",
+                    )
+                    ax.legend(loc="upper right", frameon=False, fontsize=7)
+                else:
+                    ax.set_title(f"n = {v.size}", fontsize=8, loc="right", color="0.35")
+                _ = counts
             else:
                 _no_data(ax)
             ax.set_xlabel(c.curve_label(name, _unit(well, name)))
@@ -347,6 +401,8 @@ def plot_crossplot(
     ylim: c.Limits | None = None,
     xscale: str = "auto",
     yscale: str = "auto",
+    kind: Literal["scatter", "hexbin"] = "scatter",
+    gridsize: int = 35,
     cmap: str = "viridis",
     s: float = 10.0,
     alpha: float = 0.7,
@@ -378,8 +434,14 @@ def plot_crossplot(
         Axis limits (default: data range plus padding).
     xscale, yscale : {"linear", "log", "auto"}, optional
         Axis scales (``"auto"``: log for positive resistivity curves).
+    kind : {"scatter", "hexbin"}, optional
+        ``"scatter"`` (default) draws points; ``"hexbin"`` draws 2D hexagonal
+        density bins (or mean of *color_by* per hex bin), avoiding overplotting
+        on large wells.
+    gridsize : int, optional
+        Hexbin grid resolution when ``kind="hexbin"`` (default 35).
     cmap : str, optional
-        Colormap for *color_by*.
+        Colormap for *color_by* or ``kind="hexbin"``.
     s, alpha : float, optional
         Marker area and opacity.
     max_points : int, optional
@@ -390,7 +452,7 @@ def plot_crossplot(
         Add an ordinary least-squares line (in log10 space for log axes) with its
         R² in the legend.
     colorbar : bool, optional
-        Add a colour bar when *color_by* is used.
+        Add a colour bar when *color_by* or ``kind="hexbin"`` is used.
     figsize : tuple of float, optional
         Size of the new figure when *ax* is not given.
 
@@ -404,7 +466,7 @@ def plot_crossplot(
     CurveNotFoundError
         If a curve does not exist.
     ValueError
-        If *max_points* < 1 or a scale is invalid.
+        If *max_points* < 1, *kind* is invalid, or a scale is invalid.
 
     Notes
     -----
@@ -414,6 +476,9 @@ def plot_crossplot(
     """
     if max_points < 1:
         msg = "max_points must be at least 1."
+        raise ValueError(msg)
+    if kind not in ("scatter", "hexbin"):
+        msg = f"kind must be 'scatter' or 'hexbin', got {kind!r}."
         raise ValueError(msg)
     needed = [x, y] + ([color_by] if color_by not in (None, "depth") else [])
     for name in needed:
@@ -439,29 +504,56 @@ def plot_crossplot(
     n_valid = int(xs.size)
 
     keep = np.arange(n_valid)
-    if n_valid > max_points:
+    if kind == "scatter" and n_valid > max_points:
         keep = np.unique(np.rint(np.linspace(0, n_valid - 1, max_points)).astype(int))
 
     axes, created = _new_axes(ax, figsize)
     with c.rc_context():
         if n_valid:
-            sc = axes.scatter(
-                xs[keep],
-                ys[keep],
-                c=cs[keep] if cs is not None else color,
-                cmap=cmap if cs is not None else None,
-                s=s,
-                alpha=alpha,
-                linewidths=0,
-                rasterized=n_valid > 2000,
-            )
-            if cs is not None and colorbar:
-                label = (
-                    c.depth_label(well.depth_unit)
-                    if color_by == "depth"
-                    else c.curve_label(color_by or "", _unit(well, color_by or ""))
+            if kind == "hexbin":
+                hx: Literal["linear", "log"] = "log" if sx == "log" else "linear"
+                hy: Literal["linear", "log"] = "log" if sy == "log" else "linear"
+                hb = axes.hexbin(
+                    xs,
+                    ys,
+                    C=cs,
+                    gridsize=gridsize,
+                    cmap=cmap,
+                    mincnt=1,
+                    xscale=hx,
+                    yscale=hy,
                 )
-                axes.figure.colorbar(sc, ax=axes, label=label, pad=0.02)
+                if colorbar:
+                    cb_label = (
+                        "Count"
+                        if cs is None
+                        else (
+                            c.depth_label(well.depth_unit)
+                            if color_by == "depth"
+                            else c.curve_label(
+                                color_by or "", _unit(well, color_by or "")
+                            )
+                        )
+                    )
+                    axes.figure.colorbar(hb, ax=axes, label=cb_label, pad=0.02)
+            else:
+                sc = axes.scatter(
+                    xs[keep],
+                    ys[keep],
+                    c=cs[keep] if cs is not None else color,
+                    cmap=cmap if cs is not None else None,
+                    s=s,
+                    alpha=alpha,
+                    linewidths=0,
+                    rasterized=n_valid > 2000,
+                )
+                if cs is not None and colorbar:
+                    label = (
+                        c.depth_label(well.depth_unit)
+                        if color_by == "depth"
+                        else c.curve_label(color_by or "", _unit(well, color_by or ""))
+                    )
+                    axes.figure.colorbar(sc, ax=axes, label=label, pad=0.02)
             if trendline and n_valid >= 3:
                 fx = np.log10(xs) if sx == "log" else xs
                 fy = np.log10(ys) if sy == "log" else ys
@@ -496,7 +588,7 @@ def plot_crossplot(
         axes.set_xlabel(c.curve_label(x, _unit(well, x)))
         axes.set_ylabel(c.curve_label(y, _unit(well, y)))
         axes.grid(True)
-        if n_valid > max_points:
+        if kind == "scatter" and n_valid > max_points:
             axes.set_title(
                 f"{keep.size:,} of {n_valid:,} points (regular stride)",
                 fontsize=8,

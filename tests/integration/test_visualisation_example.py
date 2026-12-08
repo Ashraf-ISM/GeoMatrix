@@ -25,6 +25,12 @@ EXAMPLE = (
     / "well_logs"
     / "06_visualisation.py"
 )
+ADV_EXAMPLE = (
+    Path(__file__).resolve().parents[2]
+    / "examples"
+    / "well_logs"
+    / "07_advanced_well_and_visualisation.py"
+)
 
 
 def test_example_writes_every_figure_and_can_be_rerun(tmp_path):
@@ -90,3 +96,33 @@ def test_raw_versus_processed_curve_in_one_track(tmp_path):
     qc = plot_qc_report(clean.qc_report())
     assert "QC report" in qc._suptitle.get_text()
     assert well.get_curve("GR").iloc[70] == 900.0  # the raw well was never touched
+
+
+def test_advanced_example_writes_every_figure(tmp_path):
+    out = tmp_path / "adv_figs"
+    cmd = [
+        sys.executable,
+        "-W",
+        "error::DeprecationWarning",
+        str(ADV_EXAMPLE),
+        "--out",
+        str(out),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, cwd=tmp_path, timeout=300)
+    assert res.returncode == 0, res.stderr
+    names = {p.name for p in out.iterdir()}
+    assert {
+        "triple_combo.png",
+        "quad_combo_dark.png",
+        "neutron_density.png",
+        "pickett.png",
+        "pairplot.png",
+        "outlier_diagnostics.png",
+        "before_after.png",
+        "multiwell_section.png",
+        "multiwell_flattened.png",
+        "curve_availability.png",
+    } <= names
+    for png in out.glob("*.png"):
+        img = mpimg.imread(png)
+        assert img[..., :3].std() > 0.01, f"{png.name} looks blank"

@@ -18,8 +18,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pandas as pd
 
-from geomatrix.well.preprocessing._common import resolve_curves
-
 if TYPE_CHECKING:
     from geomatrix.well.models import Well
 
@@ -50,6 +48,7 @@ class FormationTop:
     color: str | None = None
 
     def __post_init__(self) -> None:
+        """Validate and normalise top fields."""
         clean = str(self.name).strip()
         if not clean:
             msg = "FormationTop name must be a non-empty string."
@@ -191,7 +190,9 @@ def derive_zone_intervals(
                         explicit=False,
                     )
                 )
-        elif well_base is not None and np.isfinite(well_base) and well_base > pick.depth:
+        elif (
+            well_base is not None and np.isfinite(well_base) and well_base > pick.depth
+        ):
             intervals.append(
                 ZoneInterval(
                     name=pick.name,
@@ -239,19 +240,27 @@ def tops_from_dataframe(
     """
     for required in (name_col, depth_col):
         if required not in df.columns:
-            msg = f"Column {required!r} not found. Available columns: {list(df.columns)}."
+            msg = (
+                f"Column {required!r} not found. Available columns: {list(df.columns)}."
+            )
             raise KeyError(msg)
-    has_base = base_col is not None and base_col in df.columns
-    has_desc = description_col is not None and description_col in df.columns
-    has_color = color_col is not None and color_col in df.columns
+    base_key = base_col if (base_col is not None and base_col in df.columns) else None
+    desc_key = (
+        description_col
+        if (description_col is not None and description_col in df.columns)
+        else None
+    )
+    color_key = (
+        color_col if (color_col is not None and color_col in df.columns) else None
+    )
 
     tops: list[FormationTop] = []
     for _, row in df.iterrows():
-        base_val = row[base_col] if has_base else None
+        base_val = row[base_key] if base_key is not None else None
         base = None if base_val is None or pd.isna(base_val) else float(base_val)
-        desc_val = row[description_col] if has_desc else ""
+        desc_val = row[desc_key] if desc_key is not None else ""
         desc = "" if desc_val is None or pd.isna(desc_val) else str(desc_val)
-        col_val = row[color_col] if has_color else None
+        col_val = row[color_key] if color_key is not None else None
         color = None if col_val is None or pd.isna(col_val) else str(col_val)
         tops.append(
             FormationTop(
@@ -351,6 +360,8 @@ def zonal_statistics(
     if not src_tops:
         msg = "No formation tops supplied and well.tops is empty."
         raise ValueError(msg)
+    from geomatrix.well.preprocessing._common import resolve_curves
+
     names = resolve_curves(well, curves)
     if not names:
         msg = "The well has no curves to summarise."

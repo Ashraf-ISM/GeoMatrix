@@ -347,7 +347,7 @@ class Well:
         self._null_value = float(null_value)
         self._source = source
         self._history: tuple[ProcessingStep, ...] = tuple(history)
-        raw_tops = list(tops)
+        raw_tops: list[Any] = list(tops)
         for t in raw_tops:
             if not isinstance(t, FormationTop):
                 msg = f"tops must hold FormationTop objects, got {type(t).__name__}."
@@ -1668,13 +1668,13 @@ class Well:
         return WellLogPlot.template(self, template, depth_range=depth_range, **kwargs)
 
     def plot_curve(self, curve: str, **kwargs: Any) -> Axes:
-        """Plot a single curve against depth (lazy wrapper around :func:`plot_curve`)."""
+        """Plot one curve against depth (lazy wrapper for :func:`plot_curve`)."""
         from geomatrix.well.visualization.plots import plot_curve
 
         return plot_curve(self, curve, **kwargs)
 
     def plot_crossplot(self, x: str, y: str, **kwargs: Any) -> Axes:
-        """Plot a crossplot of *x* versus *y* (lazy wrapper around :func:`plot_crossplot`)."""
+        """Plot *x* vs *y* (lazy wrapper for :func:`plot_crossplot`)."""
         from geomatrix.well.visualization.plots import plot_crossplot
 
         return plot_crossplot(self, x, y, **kwargs)

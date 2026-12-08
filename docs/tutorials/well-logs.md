@@ -162,7 +162,46 @@ equal to the null value. Numbers are written with 10 significant digits
 (`float_format="%.10g"`), so a round trip is accurate to about 1e-10 relative,
 not bit-exact.
 
-## 8. Format-agnostic API
+## 8. Formation tops, zonal statistics and depth-shift correction
+
+Attach stratigraphic picks or explicit depth intervals directly to a `Well` (they stay
+synchronised automatically across `to_depth_unit()` and `slice_depth()`):
+
+```python
+from geomatrix.well import FormationTop, read_tops_csv
+
+well = well.with_tops(
+    [
+        FormationTop("Cap_Shale", 1800.0, color="#7D8C75"),
+        FormationTop("Reservoir_Sand", 1836.0, color="#D4AC0D"),
+        FormationTop("Lower_Carbonate", 1881.5, color="#1F77B4"),
+    ]
+)
+
+# Rich descriptive table with P10/P25/median/P75/P90
+print(well.describe(["GR", "RHOB", "NPHI"]))
+
+# Per-formation summary statistics (no double-counting at boundaries)
+print(well.zonal_statistics(["GR", "RHOB", "NPHI"]))
+
+# Extract one formation zone or explicitly clip curve bounds
+reservoir = well.slice_zone("Reservoir_Sand")
+clipped = well.clip_curve("GR", lower=0.0, upper=200.0, suffix="_CLIP")
+
+# Load tops from CSV (columns: name, depth[, base, description, color])
+# tops = read_tops_csv("formation_tops.csv")
+```
+
+To align a mis-shifted logging run against a reference curve without extrapolating or
+bridging gaps:
+
+```python
+shift = well.estimate_depth_shift("GR", "GR_RUN2", max_shift=4.0)
+print(shift.shift, shift.correlation)  # positive = shift downward
+aligned = well.shift_curve("GR_RUN2", shift.shift, suffix="_ALIGNED")
+```
+
+## 9. Format-agnostic API
 
 ```python
 from geomatrix.io import read_well, write_well, available_formats

@@ -52,9 +52,9 @@ GeoMatrix is being developed as a collection of interconnected scientific module
 
 | Module | Description | Development Status |
 |---|---|---|
-| Well-log Data Handling | LAS/DLIS reading, writing and data management | Planned |
-| Well-log Processing | QC, interpolation, filtering and normalisation | Planned |
-| Well-log Visualisation | Multi-track plots, crossplots and interactive analysis | Planned |
+| Well-log Data Handling | LAS reading/writing, Well model, formation tops, zonal stats | Implemented (Phase 1+) |
+| Well-log Processing | QC, gap filling, outliers, filtering, normalisation, depth shift | Implemented (Phase 2+) |
+| Well-log Visualisation | Multi-track templates, crossovers, facies, petrophysical crossplots, Plotly | Implemented (Phase 3+) |
 | Seismic Data Handling | SEG-Y reading, geometry and trace extraction | Planned |
 | Seismic Processing | Filtering, spectral analysis and signal processing | Planned |
 | Seismic Attributes | Instantaneous attributes and structural indicators | Planned |

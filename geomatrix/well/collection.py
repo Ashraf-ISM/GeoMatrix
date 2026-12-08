@@ -540,13 +540,13 @@ class WellCollection:
 
     # ---------------------------------------------- lazy visualisation shortcuts
     def plot_comparison(self, curve: str, **kwargs: Any) -> Any:
-        """Compare one curve across wells (lazy wrapper around :func:`plot_well_comparison`)."""
+        """Compare one curve across wells (lazy wrapper for comparison plot)."""
         from geomatrix.well.visualization.plots import plot_well_comparison
 
         return plot_well_comparison(self, curve, **kwargs)
 
     def plot_section(self, curves: str | Sequence[str], **kwargs: Any) -> Any:
-        """Plot a multi-well correlation section (lazy wrapper around :func:`plot_multiwell_section`)."""
+        """Plot a multi-well correlation section (lazy wrapper)."""
         from geomatrix.well.visualization.advanced import plot_multiwell_section
 
         return plot_multiwell_section(self, curves, **kwargs)

@@ -317,14 +317,105 @@ never disappear.
 ## Interactive (Plotly) rendering
 
 The Plotly figure is built from the same decisions as the Matplotlib one (shared
-`curve_data`): identical windows, limits, scales and colours. Differences are
-presentation only (Plotly cannot place stacked header axes outside the plot area, so
-room is reserved inside the figure).
+`curve_data`): identical windows, limits, scales, crossovers, discrete facies blocks,
+formation tops, zones, reference lines and colours. Differences are presentation only
+(Plotly cannot place stacked header axes outside the plot area, so room is reserved
+inside the figure).
 
-**Validation.** Figures are validated structurally rather than by eye: the drawn
-line data equal the well data (gaps preserved), every axes shares one inverted depth
-range, track widths are proportional, hatched spans cover exactly the missing
-intervals, correlation matrices equal NumPy/SciPy, histogram counts equal the number
-of valid samples, and saved PNG/PDF/SVG files have the expected signatures, sizes
-and are not blank.
+## Formation tops and zonal statistics
+
+Point picks sorted by depth $z_1 < z_2 < \dots < z_k$ define contiguous zones
+$[z_1, z_2),\,[z_2, z_3),\,\dots,\,[z_k, z_{\text{base}}]$ (half-open on every
+internal boundary, closed at the well base), ensuring a depth sample sitting exactly
+on a formation boundary is never counted twice. Explicit interval tops (where `base`
+is supplied) use closed intervals $[z_{\text{top}}, z_{\text{base}}]$. Per-zone
+summaries compute `count`, missingness, sample mean, sample standard deviation
+(`ddof=1`), `min`, `P10`, `median`, `P90`, and `max` on finite samples only.
+
+## Cross-correlation depth-shift estimation and curve shifting
+
+On a strictly increasing regular depth grid with step $\Delta z$,
+`estimate_depth_shift(well, reference, target, max_shift)` evaluates the pairwise-finite
+Pearson correlation $r(k\,\Delta z)$ between $\text{reference}(z)$ and
+$\text{target}(z - k\,\Delta z)$ for every integer lag
+$|k| \le \lfloor \text{max\_shift}/\Delta z \rfloor$ with at least `min_overlap`
+finite overlapping pairs. A positive shift $s > 0$ means `target` is shallow relative
+to `reference` and must be shifted downward via
+$\text{new}(z) = \text{old}(z - s)$ (`shift_curve`), evaluated with the validated
+Phase 1 `interpolate_curve` rules (zero extrapolation, NaN holes never bridged).
+
+**Limitation.** Cross-correlation estimates a single constant bulk shift; it cannot
+correct depth-varying cable stretch, and periodic formations can have competing
+secondary correlation peaks. Always inspect `lags`/`correlations` and a before/after
+plot before applying a shift.
+
+## Crossover shading (axis normalisation)
+
+To shade crossover regions between two curves $A$ and $B$ sharing a track across
+arbitrary units, reversed axes, or logarithmic scales, each curve is mapped into
+normalised visual track coordinates $u \in [0, 1]$ (0 = left edge, 1 = right edge):
+
+$$
+u_{\text{lin}}(v) = \frac{v - x_0}{x_1 - x_0}, \qquad
+u_{\text{log}}(v) = \frac{\log_{10} v - \log_{10} x_0}{\log_{10} x_1 - \log_{10} x_0}.
+$$
+
+Curve $B$ is mapped onto curve $A$'s data coordinate system via
+$v_{B \to A} = u_A^{-1}(u_B(v_B))$. Curve $A$ lies visually to the left of curve $B$
+precisely where $u_A < u_B$ (for example, low `RHOB` left of reversed `NPHI` indicating
+gas crossover), regardless of axis direction or scale.
+
+## Neutron-density lithology reference curves
+
+`plot_neutron_density_crossplot` displays bulk density inverted on the vertical axis
+against neutron porosity on the horizontal axis and overlays clean-matrix reference
+guides for quartz sandstone ($\rho_{ma} = 2.65\ \text{g/cc}$), calcite limestone
+($\rho_{ma} = 2.71\ \text{g/cc}$) and dolomite ($\rho_{ma} = 2.87\ \text{g/cc}$).
+Bulk density along each line follows exact mass balance:
+
+$$
+\rho_b(\phi) = (1 - \phi)\,\rho_{ma} + \phi\,\rho_f
+$$
+
+with configurable pore-fluid density $\rho_f$ (default $1.0\ \text{g/cc}$). Apparent
+limestone-calibrated neutron porosity $\phi_N(\phi)$ follows standard Schlumberger
+CP-1e reference nodes interpolated on $\phi \in [0, 0.45]$.
+
+**Limitation.** These reference lines assume fresh-water-saturated, clay-free,
+limestone-calibrated thermal neutron logs. Gas shifts points upward-left (lower
+$\rho_b$ and lower $\phi_N$); clay/shale shifts points downward-right; thermal versus
+epithermal tool responses and saline mud filtrates alter the exact trajectories.
+
+## Pickett crossplot (Archie water-saturation lines)
+
+`plot_pickett` plots formation resistivity $R_t$ versus porosity $\phi$ on log-log
+axes and overlays iso-$S_w$ reference lines from Archie's equation (Pickett, 1973):
+
+$$
+R_t(\phi, S_w) = \frac{a \, R_w}{\phi^m \, S_w^n}
+\quad \Longleftrightarrow \quad
+\log_{10} R_t = \log_{10}(a R_w) - m \log_{10} \phi - n \log_{10} S_w.
+$$
+
+All four parameters ($a$, $m$, $n$, $R_w$) are explicit arguments printed on the figure.
+
+**Limitation.** Archie's relation assumes a clean, clay-free, water-wet formation with
+constant $R_w$, $a$, $m$ and $n$. Clay conductivity, variable water salinity, or
+vuggy/fractured porosity invalidate straight parallel clean-sand iso-lines.
+
+## Multi-well stratigraphic flattening
+
+In `plot_multiwell_section(..., flatten_on=datum)`, each well $j$ with marker depth
+$z_{\text{datum}, j}$ is displayed against shifted depth
+$z'_j = z_j - z_{\text{datum}, j}$, placing the datum marker horizontally at $z' = 0$
+across every well without modifying any well's stored depths.
+
+**Validation.** Figures and algorithms are validated quantitatively rather than by eye:
+drawn line data equal the well data (gaps preserved), every axis shares one inverted
+depth range, track widths are proportional, axis normalisation round-trips to
+$10^{-10}$ (Hypothesis property tests), depth-shift recovery matches known shifts to
+$10^{-9}$, zonal statistics never double-count boundary samples, clean-matrix density
+lines satisfy mass balance exactly, Archie iso-lines satisfy $R_t = a R_w/(\phi^m S_w^n)$
+exactly, flattened datum tie lines sit at $y = 0$, and saved PNG/PDF/SVG files are
+verified non-blank with valid file signatures.
 

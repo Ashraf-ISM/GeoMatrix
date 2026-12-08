@@ -63,9 +63,12 @@ MNEMONIC_FAMILIES: dict[str, str] = {
     "DTS": "DTS", "DTSM": "DTS",
     "CALI": "CALI", "CAL": "CALI", "CALX": "CALI", "HCAL": "CALI",
     "BS": "BS", "BIT": "BS", "BITSIZE": "BS",
-    "RT": "RT", "RD": "RT", "ILD": "RT", "LLD": "RT", "RDEP": "RT", "AT90": "RT", "RT90": "RT", "M2R9": "RT",
-    "RMED": "RMED", "ILM": "RMED", "LLM": "RMED", "RM": "RMED", "AT30": "RMED", "M2R3": "RMED",
-    "RXO": "RXO", "MSFL": "RXO", "SFLU": "RXO", "RS": "RXO", "LLS": "RXO", "AT10": "RXO", "M2R1": "RXO",
+    "RT": "RT", "RD": "RT", "ILD": "RT", "LLD": "RT",
+    "RDEP": "RT", "AT90": "RT", "RT90": "RT", "M2R9": "RT",
+    "RMED": "RMED", "ILM": "RMED", "LLM": "RMED", "RM": "RMED",
+    "AT30": "RMED", "M2R3": "RMED",
+    "RXO": "RXO", "MSFL": "RXO", "SFLU": "RXO", "RS": "RXO",
+    "LLS": "RXO", "AT10": "RXO", "M2R1": "RXO",
     "PEF": "PEF", "PEFZ": "PEF", "PE": "PEF",
 }  # fmt: skip
 

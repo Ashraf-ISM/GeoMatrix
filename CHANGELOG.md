@@ -30,6 +30,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Release tooling and documentation: `scripts/release.py` and `scripts/release.sh`
   (one-command and interactive/desktop-launcher helper for pre-flight checks,
   TestPyPI rehearsal, and PyPI Trusted Publishing releases) and `docs/publishing.md`.
+- **Advanced well-log & Phase 3 visualisation enhancements:**
+  - **Formation tops & zonal analysis** (`geomatrix.well.tops`): immutable
+    `FormationTop` / `ZoneInterval`, CSV/DataFrame I/O (`read_tops_csv`,
+    `tops_from_dataframe`, `tops_to_dataframe`), `derive_zone_intervals`,
+    `zonal_statistics` (non-double-counting boundary intervals with P10/P50/P90),
+    `Well.tops` / `with_tops` / `add_top` / `slice_zone` (synchronised across
+    `to_depth_unit` and `slice_depth`), `Well.describe`, and `Well.clip_curve`.
+  - **Depth-shift estimation & correction** (`geomatrix.well.preprocessing.depth_shift`):
+    cross-correlation lag estimation (`estimate_depth_shift` / `DepthShiftResult`)
+    and conservative curve shifting (`shift_curve` / `Well.shift_curve`, never
+    extrapolating or bridging gaps).
+  - **Expanded logging mnemonic families** (`SP`, `PEF`, `DRHO`, `BS`, `RMED`,
+    `RXO`, `DTS`, `AT90`/`M2R9`, etc.) with automatic log scaling for medium and
+    shallow resistivity.
+  - **Upgraded `WellLogPlot`** (both Matplotlib and Plotly): crossover shading
+    (`add_crossover` in exact normalised axis coordinates across linear, reversed
+    and log scales), `FillSpec` (edge, cutoff, and clipped colormap gradient fill),
+    discrete lithology/facies tracks (`add_facies_track` with hatches and legend),
+    formation-top overlays (`add_tops`), highlighted depth zones (`add_zone`),
+    vertical reference lines (`add_reference_line`), standard presets
+    (`WellLogPlot.template`: `"triple_combo"`, `"quad_combo"`, `"qc"`, `"basic"`),
+    named themes (`THEMES`: `"publication"`, `"presentation"`, `"dark"`,
+    `"high_contrast"`), bordered `depth_track=True`, and `show_header=True`.
+  - **Advanced petrophysical & diagnostic plots**
+    (`geomatrix.well.visualization.advanced`): `plot_neutron_density_crossplot`
+    (inverted RHOB with clean-matrix sandstone/limestone/dolomite lines),
+    `plot_pickett` (log-log plot with Archie $S_w$ iso-lines), `plot_pairplot`,
+    `plot_multiwell_section` (multi-curve correlation panels with formation-top
+    tie lines, shaded zones, and stratigraphic datum flattening via `flatten_on`),
+    `plot_before_after` (raw vs processed + residual RMSE track),
+    `plot_outlier_diagnostics`, `plot_curve_availability`, histogram stats/KDE
+    (`show_stats`, `kde`), crossplot `kind="hexbin"`, and lazy plotting shortcuts
+    on `Well` and `WellCollection`.
+  - Runnable showcase example `examples/well_logs/07_advanced_well_and_visualisation.py`.
 
 ### Added (Phase 2)
 

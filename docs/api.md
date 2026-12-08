@@ -13,6 +13,13 @@
         - SamplingInfo
         - CurveComparison
         - ProcessingStep
+        - FormationTop
+        - ZoneInterval
+        - DepthShiftResult
+
+## Formation tops and zonal statistics
+
+::: geomatrix.well.tops
 
 ## Preprocessing
 
@@ -28,6 +35,8 @@
 
 ::: geomatrix.well.preprocessing.alignment
 
+::: geomatrix.well.preprocessing.depth_shift
+
 ## Quality control
 
 ::: geomatrix.well.qc
@@ -35,6 +44,8 @@
 ## Visualisation
 
 ::: geomatrix.well.visualization
+
+::: geomatrix.well.visualization.advanced
 
 ## Depth and unit algorithms
 

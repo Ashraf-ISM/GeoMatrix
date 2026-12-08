@@ -266,8 +266,10 @@ def resolve_scale(scale: str, curve: str, values: NDArray[np.float64]) -> str:
     if scale != "auto":
         return scale
     finite = values[np.isfinite(values)]
-    if curve_family(curve) in RESISTIVITY_FAMILIES and finite.size and bool(
-        (finite > 0).all()
+    if (
+        curve_family(curve) in RESISTIVITY_FAMILIES
+        and finite.size
+        and bool((finite > 0).all())
     ):
         return "log"
     return "linear"
@@ -475,11 +477,7 @@ def discrete_runs(
         while j < n and finite[j] and int(codes[j]) == code:
             j += 1
         last = j - 1
-        lo = (
-            (depth_sorted[i - 1] + depth_sorted[i]) / 2
-            if i > 0
-            else depth_sorted[i]
-        )
+        lo = (depth_sorted[i - 1] + depth_sorted[i]) / 2 if i > 0 else depth_sorted[i]
         hi = (
             (depth_sorted[last] + depth_sorted[last + 1]) / 2
             if last < n - 1

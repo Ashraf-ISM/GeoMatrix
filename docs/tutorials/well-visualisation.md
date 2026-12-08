@@ -122,20 +122,119 @@ plot_qc_report(well.qc_report())  # one-page QC summary
 `plot_missing_data` condenses very long wells by marking a row dark if **any** sample
 in it is missing, so no gap can hide.
 
-## 6. Comparing wells
+## 6. Comparing wells and stratigraphic sections
 
 ```python
-from geomatrix.well.visualization import plot_well_comparison
+from geomatrix.well.visualization import (
+    plot_well_comparison,
+    plot_multiwell_section,
+    plot_curve_availability,
+)
 
 plot_well_comparison(wells, "GR")  # side by side, shared depth
 plot_well_comparison(wells, "GR", overlay=True)  # one axes, one line per well
 plot_well_comparison(wells, "GR", missing="skip")  # ignore wells without GR
+
+# Multi-curve correlation panel with formation-top tie lines
+plot_multiwell_section(wells, ["GR", "RT"], shade_zones=True)
+
+# Stratigraphic flattening: shift every well relative to a datum formation
+plot_multiwell_section(wells, ["GR", "RHOB"], flatten_on="Reservoir_Sand")
+
+# Multi-well curve inventory & coverage heatmap (%)
+plot_curve_availability(wells)
 ```
 
 Wells must share a depth unit (convert with `to_depth_unit`). Value limits are shared
 across wells by default so amplitudes are directly comparable.
 
-## 7. Headless use
+## 7. Industry templates, crossovers, facies tracks, tops and themes
+
+`WellLogPlot.template` builds standard petrophysical displays (`"triple_combo"`,
+`"quad_combo"`, `"qc"`, `"basic"`) automatically from recognised curve families:
+
+```python
+from geomatrix.well.visualization import FillSpec, WellLogPlot
+
+plot = (
+    WellLogPlot.template(
+        well,
+        "triple_combo",
+        theme="publication",  # or "presentation", "dark", "high_contrast"
+        depth_track=True,  # dedicated bordered depth column
+        show_header=True,  # framed well metadata banner
+    )
+    .add_facies_track(
+        "FACIES",
+        classes={0: "Shale", 1: "Sandstone", 2: "Limestone"},
+        hatches={0: "--", 1: "..", 2: "++"},
+    )
+    .add_zone(1836.0, 1881.5, label="Target Pay")
+    .add_reference_line(0, 75.0, label="Shale line")
+)
+plot.save("triple_combo.png")
+plot.save("triple_combo.html")  # interactive Plotly with crossovers, facies & tops
+```
+
+Custom track shading and crossover fills:
+
+```python
+plot = (
+    WellLogPlot(well)
+    .add_track(
+        "GR",
+        limits=(0, 150),
+        fill=FillSpec(mode="cutoff", cutoff=75.0),  # or mode="cmap", cmap="YlOrBr_r"
+    )
+    .add_track(
+        "RHOB",
+        "NPHI",
+        limits={"RHOB": (1.95, 2.95), "NPHI": (0.45, -0.15)},
+    )
+    .add_crossover(1, "RHOB", "NPHI", color_a_left="#F4D03F", color_b_left="#95A5A6")
+    .add_tops()  # uses well.tops automatically
+)
+```
+
+## 8. Petrophysical & preprocessing diagnostics
+
+```python
+from geomatrix.well.visualization import (
+    plot_before_after,
+    plot_neutron_density_crossplot,
+    plot_outlier_diagnostics,
+    plot_pairplot,
+    plot_pickett,
+)
+
+# Classic inverted-RHOB vs NPHI crossplot with sandstone/limestone/dolomite matrix lines
+plot_neutron_density_crossplot(well, color_by="GR")
+
+# Log-log Pickett plot with Archie water-saturation iso-lines (explicit parameters)
+plot_pickett(well, "NPHI", "RT", a=1.0, m=2.0, n=2.0, rw=0.05, color_by="GR")
+
+# Multi-curve pairwise matrix (hist + KDE on diagonal, scatter/hexbin, Spearman r)
+plot_pairplot(well, ["GR", "RHOB", "NPHI", "DT"], color_by="depth")
+
+# Preprocessing verification & outlier inspection
+outliers = well.detect_outliers("modified_zscore", ["GR", "RHOB"])
+plot_outlier_diagnostics(well, outliers)
+cleaned = well.mask_outliers(outliers).fill_missing("GR", max_gap=4.0)
+plot_before_after(well, cleaned, ["GR"])
+```
+
+`plot_histogram(..., show_stats=True, kde=True)` adds mean/median/P10/P50/P90
+annotations and a Gaussian KDE; `plot_crossplot(..., kind="hexbin")` avoids scatter
+overplotting on large wells.
+
+Lazy convenience shortcuts are also available directly on `Well` and `WellCollection`
+(`well.quick_plot(template="triple_combo")`, `well.plot_curve("GR")`,
+`wells.plot_section(["GR", "RT"])`, `wells.plot_curve_availability()`).
+
+See `examples/well_logs/07_advanced_well_and_visualisation.py` for a complete runnable
+workflow.
+
+## 9. Headless use
 
 Set a non-interactive backend before plotting (the examples and tests do):
 

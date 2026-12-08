@@ -19,13 +19,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from numpy.typing import NDArray
 
 from geomatrix.exceptions import InvalidDepthError, WellDataError
-from geomatrix.utils.serialization import sanitize_json
+from geomatrix.utils.serialization import to_jsonable
 from geomatrix.well import depth as _depth
 from geomatrix.well.depth import InterpolationMethod
 from geomatrix.well.preprocessing._common import resolve_curves
@@ -71,21 +71,26 @@ class DepthShiftResult:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a strictly JSON-serialisable dictionary."""
-        return sanitize_json(
-            {
-                "reference": self.reference,
-                "target": self.target,
-                "shift": self.shift,
-                "correlation": self.correlation,
-                "n_overlap": self.n_overlap,
-                "depth_unit": self.depth_unit,
-                "lags": self.lags.tolist(),
-                "correlations": self.correlations.tolist(),
-            }
+        return cast(
+            "dict[str, Any]",
+            to_jsonable(
+                {
+                    "reference": self.reference,
+                    "target": self.target,
+                    "shift": self.shift,
+                    "correlation": self.correlation,
+                    "n_overlap": self.n_overlap,
+                    "depth_unit": self.depth_unit,
+                    "lags": self.lags.tolist(),
+                    "correlations": self.correlations.tolist(),
+                }
+            ),
         )
 
 
-def _pearson(a: NDArray[np.float64], b: NDArray[np.float64], min_overlap: int) -> tuple[float, int]:
+def _pearson(
+    a: NDArray[np.float64], b: NDArray[np.float64], min_overlap: int
+) -> tuple[float, int]:
     """Return ``(r, n_overlap)`` over finite overlapping pairs, or ``(nan, n)``."""
     ok = np.isfinite(a) & np.isfinite(b)
     n = int(ok.sum())
@@ -291,6 +296,7 @@ def shift_curve(
             out_info[target_name] = replace(src_info, mnemonic=target_name)
         affected.append(target_name)
 
+    note = f"shifted {len(names)} curve(s) by {float(shift):+g} {well.depth_unit}"
     return well._evolve_logged(
         "shift_curve",
         {
@@ -301,7 +307,7 @@ def shift_curve(
             "suffix": suffix,
         },
         affected=affected,
-        notes=f"shifted {len(names)} curve(s) by {float(shift):+g} {well.depth_unit}".strip(),
+        notes=note.strip(),
         curves=out_curves,
         curve_info=out_info,
     )
